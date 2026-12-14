@@ -1,0 +1,15 @@
+{
+  "name": "猴哥顶住 · 花果山",
+  "short_name": "猴哥顶住",
+  "description": "花果山三路兵线，拖动碎片合成英雄，守住水晶",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0a0e12",
+  "theme_color": "#0a0e12",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
