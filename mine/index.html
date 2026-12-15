@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#221932">
+<title>挖个怪出来！ · 这俩也能合？</title>
+<style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+:root{color-scheme:dark;font:700 15px/1.3 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;--paper:#fff2cd;--edge:#170f23;--gold:#ffda62}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color:var(--paper);background:#140e23;overscroll-behavior:none}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 0,#594178,#241934 64%,#120d1c)}
+button{color:inherit;font:inherit;cursor:pointer;border:0;touch-action:manipulation}
+button:active:enabled{translate:0 2px}button:focus-visible{outline:3px solid #fffbd1;outline-offset:2px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+h1,h2,p{margin:0}
+#game{--size:min(100vw,51.4dvh,510px);position:relative;isolation:isolate;overflow:hidden;width:var(--size);
+  padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);background:linear-gradient(#21172e,#35233a 50%,#21172c);box-shadow:0 12px 70px #080411a6}
+header,nav,nav button,h1,.line,.action,#preview,#scores,.hp,.dialogTitle,.filters,.row{display:flex;align-items:center}
+header{justify-content:space-between;gap:5px;padding:9px 3%;background:linear-gradient(#403052,#2a1e39);border-bottom:2px solid #1a1129}
+h1{font-size:clamp(17px,5.45vw,25px);font-weight:1000;letter-spacing:-1px;transform:skew(-6deg);text-shadow:0 2px #a4521f,0 4px #140e1e;color:#ffdf65;white-space:nowrap}
+h1 span{color:#fff3cc}h1 svg{width:1.4em;height:1.4em;transform:rotate(-7deg);margin-right:4px;filter:drop-shadow(0 2px #211428)}
+nav{gap:6px}
+nav button,.close,.filters button,.secondary{border:1.5px solid #9b80ba;border-radius:12px;background:linear-gradient(#604b7c,#493861);box-shadow:0 3px 0 #1b1229,inset 0 2px #ffffff18;min-height:34px}
+nav button{min-width:34px;justify-content:center;font-size:18px;padding:0 6px}
+#bookBtn{font-size:13px;gap:4px;padding:0 9px}#bookBtn svg{color:#ffdf77;width:17px}#count{font-size:11px;color:var(--gold)}
+#audio.muted{opacity:.6}#audio.muted:after{content:"";width:24px;height:2px;position:absolute;transform:rotate(-44deg);background:#ff9976}
+#battle{position:relative;width:100%;aspect-ratio:2.42;background:#81daff;overflow:hidden}
+#arena,#mine{display:block;width:100%;height:100%}
+#scores{position:absolute;top:6%;left:3%;right:3%;justify-content:space-between;pointer-events:none;gap:3%}
+#round,.hp{border:2px solid var(--edge);box-shadow:0 2px #201a3873;background:#2c2442;border-radius:20px;white-space:nowrap;font-size:12px;padding:3px 8px}
+.hp{width:37%;gap:6px;padding:3px 4px 3px 8px;color:#95e7ff}.red{flex-direction:row-reverse;padding:3px 8px 3px 4px;color:#ffaaa4}
+.hp small{font-size:12px}.hp div{position:relative;overflow:hidden;flex:1;height:15px;background:#150d29;border-radius:20px;text-align:center}
+.hp i{position:absolute;inset:0;background:linear-gradient(#5bf4ff,#2088f4);transition:width .25s;border-radius:20px}.red i{background:linear-gradient(#ff9181,#fa3b54);left:auto;width:100%}
+.hp b{color:white;position:relative;font:900 13px/15px system-ui;text-shadow:1px 1px 2px #191028,-1px -1px 2px #191028}
+#flash{display:none;position:absolute;bottom:1%;left:50%;translate:-50% 0;pointer-events:none;white-space:nowrap;text-align:center;color:#fff3cc;font-size:clamp(11px,3.3vw,14px);font-weight:900;text-shadow:0 2px #351629}
+#flash.on{display:block;background:#2b1736ed;padding:3px 13px;border:1.5px solid #f6ca64;border-radius:20px;animation:pop .22s ease-out}
+@keyframes pop{from{opacity:.5;transform:scale(.83)}70%{transform:scale(1.05)}}
+#underground{padding:0 3.2% 3.5%;background:radial-gradient(ellipse at center,#533858,#271b36 83%)}
+.line{justify-content:space-between;min-height:34px;gap:5px;font-size:14px}
+.line small,#seal{color:#e6d2eb;font-size:12px}#turn{color:#ffe480}#seal{display:flex;align-items:center;gap:4px}
+#seal i{width:9px;height:11px;transform:rotate(32deg);border:1px solid #ffe5ac;border-radius:4px;background:linear-gradient(145deg,#fff0a6,#fa9b08)}
+#seal i.gone{opacity:.25}
+#pit{aspect-ratio:1;background:#1d152b;border:3px solid #755069;border-radius:19px;box-shadow:0 3px #140e20,0 -2px #b7877a,inset 0 0 15px #130b20;overflow:hidden;padding:4px}
+#mine{touch-action:none;cursor:pointer}#mine.locked{cursor:default}
+#hand{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.slot{min-width:0;padding:1px;aspect-ratio:1;background:#1d152ccc;border-radius:12px;box-shadow:inset 0 3px 1px #100b1c,0 1px #644c6d;border:2px solid #4e385c;position:relative}
+.slot canvas{width:100%;display:block;pointer-events:none}
+.slot.filled{background:linear-gradient(#695079,#493358);border-color:#947199;touch-action:none;box-shadow:0 2px #10081c}
+.slot.selected,.slot.over{border-color:#ffe17b;background:linear-gradient(#f1aa41,#b85c32);box-shadow:0 0 9px #ffb41e66;transform:translateY(-3px)}
+.slot.selected:after{content:"✓";background:#ffdc62;color:#3b2032;border-radius:50%;width:16px;height:16px;line-height:16px;position:absolute;right:-4px;top:-5px;font-size:12px}
+.slot:disabled{cursor:default}.slot:not(.filled):before{content:"+";position:absolute;inset:0;display:grid;place-items:center;font-size:21px;color:#785e85}
+.action{gap:8px;margin-top:10px;min-height:50px;justify-content:space-between}
+#preview{gap:5px;min-width:0;flex:1}#preview canvas{width:43px;flex:none}#preview div{min-width:0}
+#result.evolve{animation:evolve .45s ease-out}
+@keyframes evolve{0%{transform:scale(.6) rotate(-20deg);filter:brightness(2.5)}50%{transform:scale(1.38) rotate(8deg);filter:drop-shadow(0 0 8px gold)}}
+#formula,#effect{display:block}#formula{font-size:14px;color:#ffe29a}
+#effect{font-size:11px;font-weight:600;color:#dbc9df;line-height:1.38;margin-top:2px}
+#launch,.primary,#reload{font-weight:1000;border-radius:15px;border:2px solid #ffe696;min-height:46px;padding:0 16px;white-space:nowrap;
+  color:#592604;background:linear-gradient(#ffe987,#ffc532 52%,#ffad13);box-shadow:inset 0 2px #fff6c8,0 4px #aa5516,0 6px #160d24;text-shadow:0 1px #fff2a2}
+#launch:disabled{border-color:#82688e;box-shadow:0 3px #140d20;background:#534060;color:#cbadc8;text-shadow:none;cursor:default}
+#launch{min-width:32%;font-size:16px}
+#ghost{position:fixed;width:66px;height:66px;translate:-50% -76%;z-index:15;pointer-events:none;filter:drop-shadow(0 6px 3px #210d3177)}
+.desktopHint{display:none}#loading{position:absolute;background:#281b3c;inset:0;z-index:9;display:grid;align-content:center;justify-items:center;gap:1em}
+#loading strong{font-size:32px;color:var(--gold)}#loading[hidden]{display:none}
+dialog{width:min(94%,525px);max-height:89dvh;border:2px solid #ac7c84;border-radius:22px;background:#31213f;color:var(--paper);padding:0;
+  box-shadow:0 20px 85px #0d051ce6;overscroll-behavior:contain}
+dialog::backdrop{background:#10091cd9;backdrop-filter:blur(5px)}
+#content{padding:18px}.dialogTitle{justify-content:space-between;margin-bottom:10px}.dialogTitle h2{font-size:21px;color:var(--gold)}
+.close{font-size:23px;width:35px;line-height:30px}
+.filters,.row{gap:7px;margin:13px 0}
+.filters button,.secondary{flex:1;font-size:14px;white-space:nowrap}
+.filters button.active{background:#ffce5c;border-color:#ffe89e;color:#54231b}
+#dex{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#dex button{border-radius:12px;background:#4b335f;min-width:0;padding:4px 1px 7px;border:1px solid #715785;font-size:12px}
+#dex canvas{display:block;width:94%;margin:auto}
+#dex .unknown canvas{filter:brightness(0) opacity(.64)}
+#dex .unknown{color:#bba5c7;background:#241832}
+#content p{color:#e0d0e5;line-height:1.6;margin:9px 0;font-weight:500;font-size:14px}
+#content p b{color:#ffdb76}
+.portrait{display:block;margin:8px auto;width:130px}
+.row button{min-height:44px;flex:1}
+.banner{text-align:center;font-size:23px;color:#ffe496}
+@media(max-width:365px),(max-height:670px) and (orientation:portrait){
+  header{padding:5px 2%}#count{display:none}.line{min-height:29px;font-size:13px}
+  #game{--size:min(100vw,50dvh)}.action{margin-top:6px}#launch{padding:0 11px;font-size:14px}
+  nav{gap:4px}nav button{min-width:30px;min-height:30px}#preview canvas{width:34px}
+}
+@media(min-aspect-ratio:1/1) and (min-width:700px){
+  #game{width:min(94vw,104dvh,890px);border-radius:24px;border:2px solid #79577c}
+  header{padding:8px 3%}#battle{aspect-ratio:3.48}
+  #underground{display:grid;grid-template-columns:56% 1fr;gap:3.5%;padding:0 3% 2.5%}
+  aside{display:flex;flex-direction:column;padding-top:2px;justify-content:center;gap:7px}
+  .line{min-height:39px}
+  #hand{grid-template-columns:repeat(3,1fr);gap:9px}
+  .slot{padding:5px;border-radius:15px}
+  .action{flex-wrap:wrap;margin-top:4px}
+  #launch{width:100%;min-height:45px}
+  #formula{font-size:16px}#effect{font-size:13px}
+  #preview{min-height:50px}#preview canvas{width:52px}
+  .desktopHint{display:block;color:#c2aecf;font-size:12px;line-height:1.5;margin-top:8px}
+  .hp{width:34%}.hp div{height:18px}.hp b{line-height:18px}
+  #scores{top:5%}#round{min-width:100px;text-align:center}
+}
+@media(orientation:landscape) and (max-height:580px){
+  #game{width:min(100vw,179dvh);border:none;border-radius:0;padding:0;display:grid;grid-template-columns:47% 53%;grid-template-rows:auto auto 1fr}
+  header{padding:4px 7px}h1{font-size:16px}nav{gap:4px}nav button{min-width:28px;min-height:28px;font-size:14px}#count{display:none}
+  #underground{display:contents}#digArea{grid-column:2;grid-row:1/4;margin:auto;width:min(94%,calc(100dvh - 34px))}
+  #battle{grid-column:1;aspect-ratio:2.59}aside{grid-column:1;padding:0 3% 3%;gap:0}
+  #hand{grid-template-columns:repeat(6,1fr);gap:4px}.slot{padding:1px}.line{min-height:28px;font-size:12px}
+  .action{flex-wrap:nowrap;margin-top:5px}#launch{width:auto;min-height:36px;padding:0 10px;font-size:14px}
+  .desktopHint{display:none}#preview canvas{width:33px}#formula{font-size:13px}#effect{font-size:11px}
+}
+@media(max-width:699px) and (orientation:portrait){
+  #game{--size:min(100vw,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 176px) / 1.51))}
+  #game{width:max(304px,var(--size))}
+  .line small,#seal{font-size:11px}.line{font-size:13px}
+}
+@media(max-height:630px) and (orientation:portrait){
+  #battle{aspect-ratio:3.2}
+  #scores{top:3%}#scores .hp,#round{font-size:10px;padding:1px 5px}
+  #pit{margin:auto;width:min(100%,calc(100dvh - 301px))}
+  .line{min-height:26px}#launch{min-height:37px}.action{min-height:42px}
+  #formula{font-size:12px}#effect{font-size:10px}.slot{border-radius:9px}
+}
+@media(min-aspect-ratio:1/1) and (min-width:700px) and (min-height:581px) and (max-height:775px){
+  #game{width:min(94vw,99dvh)}
+  .line{min-height:32px}aside{gap:3px}.desktopHint{display:none}
+  .action{gap:4px}
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14M6 10h3m6 0h3m-12 4h3m6 0h3"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3ZM17 8q4 4 0 8M20 5q6 7 0 14"/></symbol>
+<symbol id="pick" viewBox="0 0 32 32"><path d="m3 27 18-18 3 3L6 30z" fill="#d88543" stroke="#281733"/><path d="M6 3q19-3 23 22L18 13z" fill="#b7eaff" stroke="#281733"/><path d="m16 8 4-4 5 5-4 4z" fill="#ffbe2d" stroke="#281733"/></symbol>
+</defs></svg>
+<main id="game">
+  <header>
+    <h1><svg><use href="#pick"/></svg>挖个怪出来<span>！</span></h1>
+    <nav>
+      <button id="guide" aria-label="玩法说明">?</button>
+      <button id="audio" aria-label="音效"><svg><use href="#sound"/></svg></button>
+      <button id="bookBtn"><svg><use href="#book"/></svg>图鉴 <span id="count"></span></button>
+    </nav>
+  </header>
+  <section id="battle" aria-label="推塔战场">
+    <canvas id="arena"></canvas>
+    <div id="scores">
+      <div class="hp"><small>我方</small><div><i></i><b>100</b></div></div>
+      <strong id="round">第 1 回合</strong>
+      <div class="hp red"><small id="enemyName">矿霸</small><div><i></i><b>100</b></div></div>
+    </div>
+    <div id="flash" aria-live="polite"></div>
+  </section>
+  <div id="underground">
+    <section id="digArea">
+      <div class="line"><b id="turn">轮到你挖矿</b><span id="seal"></span></div>
+      <div id="pit"><canvas id="mine" aria-label="七行七列的共享矿盘，点击相连的同色动物矿石"></canvas></div>
+    </section>
+    <aside>
+      <div class="line"><b>我的怪兽</b><small id="reserve">拖动两只合成</small></div>
+      <div id="hand"></div>
+      <div class="action">
+        <div id="preview"><canvas id="result" width="160" height="160"></canvas><div><b id="formula"></b><small id="effect"></small></div></div>
+        <button id="launch">合成出战</button>
+      </div>
+      <p class="desktopHint" id="tip"></p>
+    </aside>
+  </div>
+  <div id="loading"><strong>挖个怪出来！</strong><p>正把怪兽赶进矿洞…</p><button id="reload" hidden>重新加载</button></div>
+</main>
+<dialog id="panel"><div id="content"></div></dialog>
+<canvas id="ghost" width="164" height="164" hidden></canvas>
+<script>
+// 复用原项目中的 Canvas 绘制工具和 Web Audio 音效。
+const Shared=(()=>{
+  function rect(p, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    p.beginPath();
+    p.moveTo(x + r, y);
+    p.arcTo(x + w, y, x + w, y + h, r);
+    p.arcTo(x + w, y + h, x, y + h, r);
+    p.arcTo(x, y + h, x, y, r);
+    p.arcTo(x, y, x + w, y, r);
+    p.closePath();
+  }
+
+  function gradient(p, y, h, colors) {
+    const fill = p.createLinearGradient(0, y, 0, y + h);
+    colors.forEach((color, i) => fill.addColorStop(i / (colors.length - 1), color));
+    return fill;
+  }
+
+  function shape(p, x, y, radius, sides) {
+    p.beginPath();
+    if (sides) {
+      for (let i = 0; i < sides; i++) {
+        const a = i * Math.PI * 2 / sides;
+        const px = x + Math.cos(a) * radius, py = y + Math.sin(a) * radius;
+        if (i) p.lineTo(px, py);
+        else p.moveTo(px, py);
+      }
+      p.closePath();
+    } else p.arc(x, y, radius, 0, Math.PI * 2);
+  }
+
+  function star(p, x, y, radius) {
+    p.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5 - Math.PI / 2, d = i % 2 ? radius * 0.49 : radius;
+      p.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+    }
+    p.closePath();
+    p.lineWidth = Math.max(1, radius * 0.33);
+    p.strokeStyle = '#8b3b09';
+    p.stroke();
+    p.fillStyle = '#ffdf57';
+    p.fill();
+  }
+
+  let soundOn = true;
+  let audioCtx = null;
+  const lastSfxAt = Object.create(null);
+
+  function getAudio() {
+    if (!soundOn) return null;
+    if (audioCtx) return audioCtx;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    } catch (e) { audioCtx = null; }
+    return audioCtx;
+  }
+  function unlockAudio() {
+    const ac = getAudio();
+    if (ac && ac.state === 'suspended') { try { ac.resume(); } catch (e) {} }
+  }
+  function playTone(ac, freq, dur, type, vol, delay, slideTo) {
+    const t0 = ac.currentTime + (delay || 0);
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(ac.destination);
+    osc.start(t0); osc.stop(t0 + dur + 0.02);
+  }
+
+  function sound(on) { soundOn=on; if(on)unlockAudio(); }
+  function cue(notes) {
+    const ac=getAudio();
+    if(!ac)return;
+    notes.forEach((n,i)=>playTone(ac,n,.14,'triangle',.055,i*.055,n*1.12));
+  }
+  return {rect,gradient,star,cue,sound,unlockAudio};
+})();
+
+</script>
+<script>
+// IDs follow the five 5×4 sprite sheets. Base, evolved, hybrids, then secrets.
+const Mine = (() => {
+  const names = [
+    '走地鸡 小粉猪 青蛇 蜗牛 青蛙 章鱼 螃蟹 蜜蜂 蝙蝠 河豚 鳄鱼 老鹰',
+    '战斗鸡皇 猪王 三头蛇 千年老蜗 雷鸣牛蛙 独眼海怪 巨钳王 女王蜂 暮夜伯爵 刺球大王 铁背鳄王 金冠雕王',
+    '猪鼻鸡 鸡头蛇 蜗壳鸡 鸡冠蛙 八腿走地鸡 鸡钳侠 蜂窝鸡 夜行鸡 炸毛鸡 鸡霸鳄 霸王鸡',
+    '卷尾猪 背房猪 蛤蟆猪 章鱼猪 横行猪 蜂蜜猪 吸血肥猪 充气猪 鳄口猪 飞天肥猪',
+    '盘丝蜗牛 青蛙蟒 九头怪 蛇钳怪 蜂尾蛇 翼蛇 刺尾蟒 鳄面蟒 鹰头蛇',
+    '寄居蛙 螺旋章鱼 移动堡垒 蜂窝蜗 夜幕蜗牛 刺壳蜗牛 铁甲蜗鳄 极速蜗牛',
+    '八爪蛤蟆 大钳蛙 嗡嗡蛙 蝙蝠蛙 气球蛙 巨口蛙 鹰嘴蛙',
+    '钳王章鱼 蜜汁章鱼 黑夜章鱼 刺球章鱼 深渊鳄神 飞天章鱼',
+    '蜂钳侠 暗翼蟹 炸弹蟹 钢钳鳄 鹰爪蟹 蜂蝠 刺蜂球 蜂鳄 闪电鹰',
+    '尖刺蝠 暗夜鳄 夜枭 毒刺鳄 气球鹰 天空霸主',
+    '外星生物 远古暴龙 地底恶龙 幽灵鸡 史莱姆之王 金刚猪 贪吃宝箱 熔岩巨像 不死火鸟 虚空蠕虫'
+  ].join(' ').split(' ');
+  const recipes = Array.from({length:12}, (_,i) => [i]);
+  for (let i=0;i<12;i++) recipes.push([i,i]);
+  for (let a=0;a<12;a++) for (let b=a+1;b<12;b++) recipes.push([a,b]);
+  const fuse = (a,b) => recipes.findIndex(pair => pair.length === 2 &&
+    pair[0] === Math.min(a,b) && pair[1] === Math.max(a,b));
+  const secrets = [
+    '一局合出 4 种不同的杂交怪','一局进化 3 次','挖掉龙蛋最后一块封印',
+    '一局用鸡合成 3 次','一次挖出至少 9 块矿','一局用猪合成 3 次',
+    '累计挖到 3 组恰好 2 块的矿','单局累计挖出 50 块矿','塔血低于一半时首次进化','一局夺取 2 颗蛋'
+  ];
+  const powers = {
+    fury:['暴走','连续攻击，越打越快'], guard:['护甲','每次受伤减少 35%'],
+    venom:['毒牙','命中后持续掉血'], slow:['黏液','延缓敌人的移动和攻击'],
+    shove:['弹飞','每两击把目标弹回后方'], splash:['横扫','同时打击前排附近 3 个目标'],
+    hook:['拉扯','首次攻击把后排拽到前线'], haste:['突袭','快速移动，第一击双倍伤害'],
+    drain:['吸血','攻击回复 45% 伤害的生命'], boom:['爆开','阵亡时波及附近敌人'],
+    bite:['撕咬','额外造成目标最大生命的 10% 伤害'], fly:['越阵','优先打后排，登场位置更靠前'],
+    brood:['孵化','阵亡时留下两只小怪'], cover:['铁壁','在场时保护身后的队友'],
+    siege:['拆塔','攻击敌塔时伤害翻倍'], blind:['墨汁','每三击令对手短暂失去目标'],
+    copy:['模仿','复制最强敌军的攻击与生命上限'], ghost:['穿墙','无视敌军直奔敌塔'],
+    rebirth:['重生','首次倒下时恢复一半生命'], grow:['吞噬','每次击杀提高攻击并回复生命']
+  };
+  const traits = Object.keys(powers).slice(0,12);
+  const special = {
+    13:'brood',19:'brood',24:'siege',25:'brood',28:'fury',30:'brood',34:'fly',
+    41:'drain',42:'boom',44:'fly',45:'slow',48:'hook',56:'cover',61:'haste',62:'splash',
+    66:'shove',71:'blind',73:'splash',82:'bite',83:'siege',90:'copy',91:'shove',92:'splash',
+    93:'ghost',94:'grow',95:'hook',96:'bite',97:'boom',98:'rebirth',99:'drain'
+  };
+  const stat = names.map((name,id) => {
+    const pair = recipes[id] || [];
+    const [a,b=a] = pair;
+    const skill = special[id] || traits[id<24 ? a : (id%2 ? a : b)];
+    const bulk = ['guard','cover','shove','slow'].includes(skill);
+    const multiplier = id>=90 ? 1.42 : id<12 ? .51 : id<24 ? 1.09 : 1;
+    return {id,name,skill,pair, hp:Math.round((bulk?118:78+id%6*5)*multiplier),
+      atk:Math.round((bulk?15:18+id%5)*multiplier), range:['venom','blind','slow','fly'].includes(skill)?22:10,
+      speed:skill==='haste'?21:bulk?8:11+id%4};
+  });
+  const neighbors = i => [i>=7?i-7:-1,i<42?i+7:-1,i%7?i-1:-1,i%7<6?i+1:-1].filter(x=>x>=0);
+  const seal = [17,23,25,31];
+  function cluster(grid,i) {
+    if (i<0 || i>=49 || i===24) return [];
+    const seen = new Set([i]);
+    for (const k of seen) for (const j of neighbors(k)) if (grid[j]===grid[i]) seen.add(j);
+    return [...seen];
+  }
+  function moves(grid) {
+    const seen = new Set(), out=[];
+    grid.forEach((v,i)=>{
+      if (i===24 || seen.has(i)) return;
+      const cells=cluster(grid,i);
+      cells.forEach(j=>seen.add(j));
+      if(cells.length>=2)out.push(cells);
+    });
+    return out;
+  }
+  function random(seed) {
+    let n=seed>>>0;
+    return ()=>{ n=(Math.imul(1664525,n)+1013904223)>>>0; return n/4294967296; };
+  }
+  const pick=(g,list)=>list[Math.floor(g.rand()*list.length)];
+  const side=()=>({hp:100,hand:[],eggs:0,duos:0,ore:0,evos:0,mix:new Set(),used:Array(12).fill(0),seen:new Set(),bonus:[]});
+  function create(seed=Date.now(),hard=false) {
+    const g={seed,rand:random(seed),hard,round:1,grid:[],pool:[],teams:[side(),side()],units:[],seq:0,over:false};
+    const bag=Array.from({length:12},(_,i)=>i);
+    for(let i=0;i<5;i++)g.pool.push(bag.splice(Math.floor(g.rand()*bag.length),1)[0]);
+    for(let i=0;i<49;i++){
+      const linked=[i%7?g.grid[i-1]:-1,i>=7?g.grid[i-7]:-1].filter(n=>n>=0);
+      g.grid.push(i===24?-1:linked.length && g.rand()<.20 ? pick(g,linked) : Math.floor(g.rand()*5));
+    }
+    const offset=Math.floor(g.rand()*5);
+    seal.forEach((pos,k)=>{g.grid[pos]=g.grid[[10,22,26,38][k]]=(k+offset)%5;});
+    ensureMove(g);
+    g.seals=seal.slice();
+    for(const t of g.teams)t.hand=[g.pool[0],g.pool[1]];
+    return g;
+  }
+  function ensureMove(g) {
+    if(!moves(g.grid).length)g.grid[1]=g.grid[0];
+  }
+  function unlock(t,id,yes) {
+    if(!yes||t.seen.has(id))return;
+    t.seen.add(id);
+    t.bonus.push(id);
+  }
+  function dig(g,who,i) {
+    const cells=cluster(g.grid,i);
+    if(cells.length<2 || g.over)return null;
+    const t=g.teams[who], animal=g.pool[g.grid[i]], size=cells.length;
+    const found=[animal];
+    if(size>=3)found.push(animal);
+    if(size>=5)found.push(pick(g,g.pool));
+    t.hand.push(...found.slice(0,6-t.hand.length));
+    if(size>=6)t.bonus.push(animal);
+    t.ore+=size;
+    if(size===2)t.duos++;
+    const cracked=g.seals.filter(n=>cells.includes(n));
+    g.seals=g.seals.filter(n=>!cells.includes(n));
+    const egg=g.seals.length===0;
+    if(egg) {
+      t.eggs++;
+      t.bonus.push(92);
+      g.seals=seal.slice();
+      unlock(t,99,t.eggs===2);
+    }
+    unlock(t,94,size>=9);
+    unlock(t,96,t.duos===3);
+    unlock(t,97,t.ore>=50);
+    const fall=[];
+    for(let x=0;x<7;x++){
+      const slots=Array.from({length:7},(_,y)=>y*7+x).filter(j=>j!==24);
+      const kept=slots.filter(k=>!cells.includes(k));
+      const missing=slots.length-kept.length;
+      for(let j=slots.length-1;j>=0;j--){
+        const dest=slots[j], src=kept[j-missing];
+        g.grid[dest]=src==null?Math.floor(g.rand()*5):g.grid[src];
+        fall[dest]=src==null?missing:(dest-src)/7;
+      }
+    }
+    ensureMove(g);
+    for(const n of g.seals){
+      if(cluster(g.grid,n).length===1)g.grid[n]=g.grid[pick(g,neighbors(n).filter(k=>k!==24))];
+    }
+    return {cells,animal,egg,cracked,fall};
+  }
+  function spawn(g,who,id,x,small=false){
+    const s=stat[id],dir=who?-1:1;
+    let hp=small?25:s.hp,atk=small?7:s.atk;
+    if(s.skill==='copy'){
+      for(const other of g.units)if(other.who!==who){hp=Math.max(hp,other.max);atk=Math.max(atk,other.atk);}
+    }
+    const unit={id,uid:g.seq++,who,dir,x:x??(who?91:9)+dir*(s.skill==='fly'?21:0),
+      hp,max:hp,atk,small,skill:small?'none':s.skill,hits:0,cd:0,slow:0,venom:0,revived:false};
+    g.units.push(unit);
+    return unit;
+  }
+  function launch(g,who,indices) {
+    const t=g.teams[who];
+    if(g.over||!indices.length||indices.length>2||new Set(indices).size!==indices.length||indices.some(i=>!Number.isInteger(t.hand[i])))return [];
+    const ids=indices.map(i=>t.hand[i]);
+    const id=ids.length===1?ids[0]:fuse(...ids);
+    t.hand=t.hand.filter((_,i)=>!indices.includes(i));
+    if(ids.length===2){
+      for(const k of new Set(ids))t.used[k]++;
+      if(ids[0]===ids[1])t.evos++;else t.mix.add(id);
+      unlock(t,90,t.mix.size>=4);unlock(t,91,t.evos>=3);
+      unlock(t,93,t.used[0]>=3);unlock(t,95,t.used[1]>=3);
+      unlock(t,98,t.hp<50&&ids[0]===ids[1]);
+    }
+    const deployed=[id,...t.bonus];
+    t.bonus=[];
+    deployed.forEach((n,i)=>spawn(g,who,n,i?who?91-i*2:9+i*2:undefined));
+    return deployed;
+  }
+  // Both teams issue their attacks before damage resolves, so a tie really is a tie.
+  function tick(g,dt) {
+    const events=[],queue=[];
+    const foes=u=>g.units.filter(v=>v.who!==u.who&&v.hp>0).sort((a,b)=>(a.x-b.x)*u.dir);
+    const hit=(u,v,d)=>queue.push({u,v,d});
+    for(const u of g.units){
+      const s=stat[u.id],k=u.skill,other=1-u.who;
+      if(u.venom>0){u.hp-=dt*6;u.venom-=dt;}
+      if(u.hp<=0)continue;
+      u.cd-=dt;u.slow-=dt;
+      const tower=u.who?9:91, enemies=foes(u);
+      const inReach=enemies.filter(v=>Math.abs(v.x-u.x)<=s.range+1);
+      if(k==='hook'&&!u.hits&&enemies.length&&Math.abs(enemies[0].x-u.x)<24){
+        const v=enemies.at(-1);v.x=u.x+u.dir*7;inReach.unshift(v);
+      }
+      const target=k==='ghost'?null:k==='fly'?inReach.at(-1):inReach[0];
+      if(!target && Math.abs(tower-u.x)>s.range){
+        u.x=Math.max(9,Math.min(91,u.x+u.dir*s.speed*dt*(u.slow>0?.47:1)));
+        continue;
+      }
+      if(u.cd>0)continue;
+      u.cd=k==='fury'?Math.max(.42,.92-u.hits*.11):.92;
+      if(u.slow>0)u.cd+=.35;
+      u.hits++;
+      events.push({kind:'attack',uid:u.uid,who:u.who,x:u.x,to:target?target.x:tower});
+      if(!target){
+        const damage=Math.max(2,Math.round(u.atk*.22))*(k==='siege'?2:1);
+        g.teams[other].hp=Math.max(0,g.teams[other].hp-damage);
+        events.push({kind:'tower',who:other,n:damage});
+        continue;
+      }
+      let dmg=u.atk*(k==='haste'&&u.hits===1?2:1);
+      if(k==='bite')dmg+=target.max*.1;
+      if(k==='slow')target.slow=1.6;
+      if(k==='blind'&&u.hits%3===1)target.cd+=1;
+      if(k==='venom')target.venom=2;
+      if(k==='shove'&&u.hits%2===0)target.x=Math.max(9,Math.min(91,target.x+u.dir*12));
+      hit(u,target,dmg);
+      if(k==='splash')for(const v of enemies.filter(v=>v!==target&&Math.abs(v.x-target.x)<15).slice(0,2))hit(u,v,dmg*.72);
+    }
+    for(const {u,v,d} of queue) {
+      const cover=g.units.some(a=>a.who===v.who&&a.skill==='cover'&&a.hp>0&&(a.x-v.x)*a.dir>0);
+      const hurt=d*(v.skill==='guard'?.65:cover?.75:1);
+      if(v.hp<=0)continue;
+      v.hp-=hurt;
+      if(u.skill==='drain')u.hp=Math.min(u.max,u.hp+hurt*.45);
+      if(u.skill==='grow'&&v.hp<=0){u.atk+=9;u.hp=Math.min(u.max,u.hp+38);}
+    }
+    let dead;
+    while((dead=g.units.find(v=>v.hp<=0))){
+      if(dead.skill==='rebirth'&&!dead.revived){dead.revived=true;dead.hp=dead.max*.5;continue;}
+      g.units.splice(g.units.indexOf(dead),1);
+      events.push({kind:'death',...dead});
+      if(dead.skill==='boom')for(const v of foes(dead))if(Math.abs(dead.x-v.x)<22)v.hp-=48;
+      if(dead.skill==='brood')for(let j=0;j<2;j++)spawn(g,dead.who,dead.id===25?2:stat[dead.id].pair[0],dead.x-j*dead.dir*3,true);
+    }
+    if(g.teams.some(t=>!t.hp))g.over=true;
+    return events;
+  }
+  function finishRound(g) {
+    if(g.round>=14)g.over=true;
+    if(!g.over)g.round++;
+    return Math.sign(g.teams[0].hp-g.teams[1].hp);
+  }
+  function chooseMine(g) {
+    const ranked=moves(g.grid).map(cells=>{
+      const hits=g.seals.filter(x=>cells.includes(x)).length;
+      const n=cells.length;
+      const take=hits===g.seals.length;
+      const score=n+(n>=6?4:0)+(take?30:0)+hits*2-(g.seals.length-hits===1?6:0)+
+        (g.teams[1].hand.includes(g.pool[g.grid[cells[0]]])?1:0);
+      return {i:cells[0],score:score+g.rand()*(g.hard?.6:7)};
+    });
+    return ranked.sort((a,b)=>b.score-a.score)[0].i;
+  }
+  function choosePair(g,who) {
+    const t=g.teams[who],enemies=g.units.filter(u=>u.who!==who);
+    let best=[0],max=-Infinity;
+    const checked = new Set();
+    for(let a=0;a<t.hand.length;a++)for(let b=a+1;b<t.hand.length;b++){
+      const s=stat[fuse(t.hand[a],t.hand[b])];
+      if(checked.has(s.id))continue;
+      checked.add(s.id);
+      const useful=(enemies.length>=2&&['splash','boom','hook'].includes(s.skill))||
+        (enemies.length===0&&['haste','siege','fly'].includes(s.skill))||
+        (enemies.some(v=>v.max>100)&&['bite','venom'].includes(s.skill));
+      let val=s.hp*.19+s.atk+s.range*.25+(useful?12:0)+
+        (who?g.rand()*(g.hard?1:10):0);
+      if(who===1&&g.hard){
+        // 只推演可见的当前战场，不查看尚未补出的矿石。
+        const trial={...g,units:g.units.map(u=>({...u})),teams:g.teams.map(t=>({...t,
+          used:t.used.slice(),mix:new Set(t.mix),seen:new Set(t.seen),bonus:t.bonus.slice()}))};
+        launch(trial,who,[a,b]);
+        for(let i=0;i<85&&!trial.over;i++)tick(trial,.05);
+        val+=4*(trial.teams[1].hp-trial.teams[0].hp);
+        for(const u of trial.units)val+=(u.who?1:-1)*(u.hp*.24+u.atk);
+      }
+      if(val>max){max=val;best=[a,b];}
+    }
+    return best;
+  }
+  return {names,stat,powers,recipes,secrets,create,moves,cluster,chooseMine,choosePair,dig,launch,tick,finishRound,fuse,seal};
+})();
+if(typeof module!=='undefined')module.exports=Mine;
+
+</script>
+<script>
+(() => {
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const {rect,gradient,star,cue}=Shared;
+  const {stat,powers}=Mine;
+  const storeKey='mine_duel_v1';
+  let save={seen:[],wins:0,plays:0,best:0,streak:0,mute:false,hard:false};
+  try { Object.assign(save,JSON.parse(localStorage.getItem(storeKey)||'{}')); } catch {}
+  const seen=new Set(save.seen);
+  function persist() {
+    save.seen=[...seen];
+    try { localStorage.setItem(storeKey,JSON.stringify(save)); } catch {}
+    $('count').textContent=seen.size+'/100';
+  }
+  function discover(list){
+    const added=list.filter(id=>!seen.has(id));
+    added.forEach(id=>seen.add(id));
+    persist();
+    return added;
+  }
+  const colors=[
+    ['#ffa39a','#f64851','#a21c3d'],['#98ebff','#2699f5','#2754ae'],
+    ['#fff89e','#ffc02b','#c56017'],['#b5ff91','#45cb6c','#128061'],['#efb7ff','#b673ed','#7931ad']
+  ];
+  const mine=$('mine'),arena=$('arena'),panel=$('panel'),content=$('content');
+  const ctx=mine.getContext('2d'),battle=arena.getContext('2d'),images=[],tokens=[];
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let g,phase='loading',selection=[],pick=null,fall=null,drag=null,hover=[],sparkles=[],fly=[],last=0,clock=0;
+  let wait=0,next=null,combat=0,remaining=0,flashUntil=0,newIds=[],paint=true,identity=0,lastUnit=null;
+  const imgRoot=window.miningImages||{};
+  function load(name) {
+    const im=new Image();
+    im.src=imgRoot[name]||'art/'+name+'.webp';
+    return im.decode().then(()=>im);
+  }
+  function sprite(p,id,x,y,size,mirror=false){
+    const frame=id%20;
+    p.save();p.translate(x,y);if(mirror)p.scale(-1,1);
+    p.drawImage(images[Math.floor(id/20)],frame%5*164,Math.floor(frame/5)*164,164,164,-size/2,-size/2,size,size);
+    p.restore();
+  }
+  function face(node,id){
+    const p=node.getContext('2d'),w=node.width;
+    p.clearRect(0,0,w,w);
+    if(id!=null)sprite(p,id,w/2,w/2,w*.97);
+  }
+  function makeFace(id,className=''){
+    const c=document.createElement('canvas');c.width=c.height=164;c.className=className;face(c,id);return c;
+  }
+  function makeGem(i,id){
+    const c=document.createElement('canvas');c.width=c.height=172;
+    const p=c.getContext('2d'),[top,mid,base]=colors[i];
+    rect(p,5,7,162,160,33);p.fillStyle=base;p.fill();
+    p.strokeStyle='#1c1029';p.lineWidth=7;p.stroke();
+    rect(p,8,6,156,145,29);p.fillStyle=gradient(p,4,146,[top,mid,mid]);p.fill();
+    p.strokeStyle=top;p.lineWidth=5;p.stroke();
+    p.save();p.clip();
+    p.fillStyle='#fff6';p.beginPath();p.moveTo(2,60);p.lineTo(48,2);p.lineTo(147,2);p.lineTo(96,22);p.fill();
+    p.fillStyle='#fff4';p.beginPath();p.moveTo(118,149);p.lineTo(160,104);p.lineTo(160,145);p.fill();
+    p.restore();
+    sprite(p,id,86,82,132);
+    return c;
+  }
+  function resize(){
+    for(const c of [mine,arena]){
+      const d=Math.min(window.devicePixelRatio||1,2.5);
+      const r=c.getBoundingClientRect();
+      c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);
+    }
+    paint=true;
+  }
+  function egg(p,x,y,s){
+    p.save();p.translate(x,y);p.scale(s/100,s/100);
+    p.shadowColor='#ffbc28';p.shadowBlur=10;
+    p.beginPath();p.moveTo(0,-44);
+    p.bezierCurveTo(26,-44,42,-5,35,19);p.bezierCurveTo(28,51,-28,51,-35,19);
+    p.bezierCurveTo(-42,-5,-26,-44,0,-44);
+    p.fillStyle=gradient(p,-43,85,['#fffdec','#ffd85d','#ff8a2c']);p.fill();
+    p.strokeStyle='#813821';p.lineWidth=4;p.stroke();p.shadowBlur=0;
+    p.fillStyle='#bc4b35';
+    for(const [a,b,r] of [[-9,-23,8],[16,-6,7],[-23,10,6],[5,22,10]]){
+      p.beginPath();p.arc(a,b,r,0,Math.PI*2);p.fill();
+    }
+    if(g.seals.length<4){
+      p.beginPath();p.moveTo(-32,-4);p.lineTo(-15,5);p.lineTo(-8,-7);p.lineTo(2,0);
+      if(g.seals.length<3){p.lineTo(11,-12);p.lineTo(29,-5);}
+      p.strokeStyle='#702a21';p.lineWidth=4;p.stroke();
+    }
+    p.restore();
+  }
+  function drawMine(){
+    const s=mine.width/7,p=ctx;
+    p.clearRect(0,0,mine.width,mine.height);
+    const f=fall?Math.max(0,1-(clock-fall.at)/.26):0;
+    for(let i=0;i<49;i++){
+      if(i===24)continue;
+      const x=(i%7)*s,y=(Math.floor(i/7)-(fall?.fall[i]||0)*f*f)*s;
+      const lift=hover.includes(i);
+      if(lift){p.save();p.shadowColor='#fff288';p.shadowBlur=s*.19;}
+      p.drawImage(tokens[g.grid[i]],x,y-(lift?s*.045:0),s,s);
+      if(lift){rect(p,x+2,y-s*.045+2,s-4,s-4,s*.19);p.strokeStyle='#fffabe';p.lineWidth=s*.048;p.stroke();p.restore();}
+      if(g.seals.includes(i)){
+        const zx=x+s*.82, zy=y+s*.19;
+        p.beginPath();p.arc(zx,zy,s*.146,0,Math.PI*2);p.fillStyle='#632c19';p.fill();
+        star(p,zx,zy,s*.132);
+      }
+    }
+    rect(p,s*3,s*3,s,s,s*.22);p.fillStyle='#48253d';p.fill();
+    egg(p,3.5*s,3.5*s,s);
+    for(const z of sparkles){
+      const age=clock-z.at;
+      p.save();p.globalAlpha=Math.max(0,1-age*2.3);
+      const x=(z.x+z.vx*age)*s,y=(z.y+z.vy*age+age*age*7)*s;
+      star(p,x,y,s*.084);p.restore();
+    }
+    sparkles=sparkles.filter(z=>clock-z.at<.43);
+    if(!f)fall=null;
+    paint=false;
+  }
+  function drawBattle(){
+    const p=battle,w=arena.width,h=arena.height;
+    p.drawImage(images[5],0,0,w,h);
+    const positions=[[],[]];
+    for(const u of [...g.units].sort((a,b)=>a.uid-b.uid)){
+      let x=w*u.x/100;
+      let tier=0;
+      while(positions[u.who].some(v=>v.tier===tier&&Math.abs(v.x-x)<w*.072))tier++;
+      positions[u.who].push({x,tier});
+      x+=u.dir*(-1)*Math.min(tier,4)*w*.029;
+      x=Math.max(w*.055,Math.min(w*.945,x));
+      const size=Math.min(w*.116,h*.298)*(u.small?.59:u.id>=90?1.19:1);
+      const foot=h*.795-(tier%3)*h*.084;
+      const hop=phase==='fight'&&!reduced?Math.abs(Math.sin(clock*9+u.uid))*size*.075:0;
+      const atk=reduced?0:Math.max(0,1-(clock-(u.anim??-10))/.19);
+      const y=foot-size/2-hop;
+      p.fillStyle='#38132f5e';p.beginPath();p.ellipse(x,foot,size*.38,size*.082,0,0,Math.PI*2);p.fill();
+      p.save();p.translate(x+atk*u.dir*size*.12,y);p.rotate(atk*u.dir*.16);
+      sprite(p,u.id,0,0,size,u.who===1);p.restore();
+      const width=size*.76;
+      rect(p,x-width/2,y-size*.61,width,size*.1,4);p.fillStyle='#231736';p.fill();
+      rect(p,x-width/2+1,y-size*.61+1,Math.max(1,(width-2)*u.hp/u.max),Math.max(1,size*.1-2),3);
+      p.fillStyle=u.who?'#ff5a62':'#4ce0ff';p.fill();
+    }
+    for(const ev of fly){
+      const t=(clock-ev.at)/ev.dur;
+      if(t>=1)continue;
+      p.save();p.globalAlpha=1-t;
+      if(ev.kind==='death'){
+        p.translate(ev.x*w/100,h*(.63-.2*Math.sin(Math.PI*t)));p.rotate(t*2);
+        sprite(p,ev.id,0,0,h*.29*(1-t));
+      }else if(ev.kind==='attack'){
+        const x=w*(ev.x+(ev.to-ev.x)*t)/100,y=h*(.63-Math.sin(t*Math.PI)*.08);
+        star(p,x,y,h*.046);
+      }else{
+        p.font='900 '+h*.115+'px system-ui';p.fillStyle='#ff352e';p.strokeStyle='#fff4cf';p.lineWidth=4;
+        const x=(ev.who?.89:.08)*w,y=(.56-.21*t)*h;
+        p.textAlign='center';p.strokeText('−'+ev.n,x,y);p.fillText('−'+ev.n,x,y);
+      }
+      p.restore();
+    }
+    fly=fly.filter(e=>clock-e.at<e.dur);
+  }
+  function flash(text,duration=1.24){
+    $('flash').textContent=text;$('flash').classList.add('on');flashUntil=clock+duration;
+  }
+  function later(delay,fn){wait=clock+delay;next=fn;}
+  function scores(){
+    document.querySelectorAll('.hp').forEach((e,i)=>{
+      e.querySelector('i').style.width=g.teams[i].hp+'%';e.querySelector('b').textContent=g.teams[i].hp;
+    });
+    $('round').textContent=g.round+' / 14 回合';
+  }
+  function renderUI(){
+    const hand=g.teams[0].hand, ready=phase==='choose', active=phase==='dig'||ready;
+    scores();
+    $('turn').textContent=({dig:'你的回合 · 点相连同色矿',choose:selection.length===1?'补一只合成或直接出战':'选两只怪兽合成',rival:'对手正在挖矿',fight:'两军交战中',over:'本局结束'})[phase];
+    $('seal').innerHTML='挖金星破封 '+Mine.seal.map(n=>'<i class="'+(g.seals.includes(n)?'':'gone')+'"></i>').join('');
+    $('reserve').textContent=active?'点选或拖动合成':'已收集 '+seen.size+' / 100';
+    $('mine').classList.toggle('locked',phase!=='dig');
+    for(let i=0;i<6;i++){
+      const btn=$('hand').children[i],id=hand[i];
+      btn.disabled=!active||id==null;
+      btn.className='slot'+(id==null?'':' filled')+(selection.includes(i)?' selected':'');
+      btn.setAttribute('aria-label',id==null?'空位':stat[id].name);
+      btn.setAttribute('aria-pressed',String(selection.includes(i)));
+      face(btn.firstChild,id);
+    }
+    const pair=selection.map(i=>hand[i]);
+    const id=active?(pair.length===2?Mine.fuse(...pair):pair[0]):lastUnit;
+    const unknown=id!=null&&!seen.has(id)&&id>=12;
+    const m=stat[id];
+    face($('result'),id);
+    $('result').style.filter=unknown?'brightness(0) opacity(.7)':'';
+    $('result').hidden=id==null;
+    $('formula').textContent=m?(unknown?'新组合 · '+powers[m.skill][0]:m.name+' · '+powers[m.skill][0]):
+      phase==='dig'?'2 块得 1 只，3 块得 2 只':ready?'点选两只怪兽':'推掉对面的红塔';
+    $('effect').textContent=m?powers[m.skill][1]:
+      phase==='dig'?'挖掉最后一星，龙归你':ready?'不同种杂交，同种进化':'塔血归零即分胜负';
+    $('launch').disabled=!ready;
+    $('launch').textContent=ready?(selection.length===2?'合成出战':selection.length===1?'单只出战':'推荐组合'):
+      phase==='dig'?'先挖矿':phase==='rival'?'对手回合':'交战中';
+    $('tip').textContent=g.seals.length===1?'只剩一处封印！挖掉带金星的那一块，地底恶龙就归你。':
+      '矿盘与对手共用。挖到金星能破除封印，最后一击会唤醒地底恶龙。';
+    paint=true;
+  }
+  function newGame(hard=save.hard){
+    identity++;
+    g=Mine.create((Math.random()*4294967296)>>>0,hard);
+    phase='dig';selection=[];drag=null;hover=[];sparkles=[];fly=[];fall=null;next=null;newIds=[];lastUnit=null;
+    tokens.splice(0,5,...g.pool.map((id,i)=>makeGem(i,id)));
+    hover=Mine.cluster(g.grid,17);
+    save.hard=hard;discover(g.teams[0].hand);
+    $('enemyName').textContent=hard?'矿王':'矿霸';
+    $('flash').classList.remove('on');
+    renderUI();drawBattle();drawMine();
+  }
+  function mineAt(who,i){
+    const d=Mine.dig(g,who,i);
+    if(!d)return null;
+    hover=[];fall={...d,at:clock};paint=true;
+    if(!reduced)for(const k of d.cells)for(let j=0;j<4;j++)sparkles.push({
+      x:k%7+.5,y:Math.floor(k/7)+.5,vx:Math.random()*5-2.5,vy:-Math.random()*4,at:clock
+    });
+    cue(d.egg?[390,510,630,780,1050]:[350,470,550+d.cells.length*30]);
+    const txt=(who?'对方':'你')+'挖出 '+d.cells.length+' 块 · '+stat[d.animal].name;
+    flash(d.egg?(who?'对方抢走龙蛋！':'你抢到了地底恶龙！'):d.cracked.length?txt+' · 破封 ×'+d.cracked.length:txt,1.4);
+    return d;
+  }
+  function playerMine(i){
+    if(phase!=='dig')return;
+    if(!mineAt(0,i)){
+      flash(i===24?'挖掉最后一颗金星，抢走龙蛋':'至少要连着两块同色矿');return;
+    }
+    discover(g.teams[0].hand);
+    phase='choose';
+    if(!selection.length)selection=Mine.choosePair(g,0);
+    renderUI();
+  }
+  function select(i){
+    if(!['dig','choose'].includes(phase)||g.teams[0].hand[i]==null)return;
+    if(selection.includes(i))selection=selection.filter(k=>k!==i);
+    else selection=selection.slice(-1).concat(i);
+    cue([470+i*52]);renderUI();
+  }
+  function deploy(){
+    if(phase!=='choose')return;
+    if(!selection.length){selection=Mine.choosePair(g,0);renderUI();return;}
+    const squad=Mine.launch(g,0,selection);
+    if(!squad.length)return;
+    const adds=discover(squad);newIds.push(...new Set(adds));lastUnit=squad[0];
+    cue([315,472,630,945]);
+    flash((adds.length?'新发现！':'我方出战 · ')+squad.map(id=>stat[id].name).join(' + '),1.12);
+    phase='rival';selection=[];renderUI();$('result').classList.remove('evolve');
+    if(!reduced)requestAnimationFrame(()=>$('result').classList.add('evolve'));
+    const rival=Mine.chooseMine(g);
+    later(.68,()=>{
+      hover=Mine.cluster(g.grid,rival);paint=true;
+      later(.52,()=>{
+        mineAt(1,rival);renderUI();
+        later(.65,()=>{
+          const squad=Mine.launch(g,1,Mine.choosePair(g,1));
+          flash('对方出战 · '+squad.map(id=>stat[id].name).join(' + '),1.04);
+          phase='fight';combat=0;remaining=85;renderUI();
+        });
+      });
+    });
+  }
+  function fight(dt){
+    combat+=dt*1.85;
+    while(combat>=.05&&remaining>0&&!g.over){
+      combat-=.05;remaining--;
+      const events=Mine.tick(g,.05);
+      for(const e of events){
+        if(e.kind==='attack'){
+          const u=g.units.find(m=>m.uid===e.uid);if(u)u.anim=clock;
+        }
+        if(!reduced)fly.push({...e,at:clock,dur:e.kind==='attack'?.2:.48});
+      }
+      if(events.some(e=>e.kind==='tower')){cue([161,92]);scores();}
+      else if(events.some(e=>e.kind==='death'))cue([266,130]);
+      else if(events.length)cue([192]);
+    }
+    if(!remaining||g.over){
+      drawBattle();
+      const result=Mine.finishRound(g);
+      if(g.over){phase='over';renderUI();finish(result);}
+      else{phase='dig';renderUI();if(g.seals.length===1)flash('抢龙蛋！挖掉最后一颗金星',1.6);}
+    }
+  }
+  function tick(t){
+    const dt=Math.min(.07,(t-last)/1000);last=t;
+    if(g&&!panel.open&&!document.hidden){
+      clock+=dt;
+      if(next&&clock>=wait){const fn=next;next=null;fn();}
+      if(phase==='fight')fight(dt);
+      if(clock>=flashUntil)$('flash').classList.remove('on');
+      if(paint||fall||sparkles.length)drawMine();
+      if(['fight','rival'].includes(phase)||fly.length||lastPaint!==identity)drawBattle();
+      lastPaint=identity;
+    }
+    requestAnimationFrame(tick);
+  }
+  let lastPaint=-1;
+  function cellAt(e){
+    const r=mine.getBoundingClientRect();
+    const x=Math.floor((e.clientX-r.left)*7/r.width),y=Math.floor((e.clientY-r.top)*7/r.height);
+    return x>=0&&x<7&&y>=0&&y<7?y*7+x:-1;
+  }
+  mine.onpointerdown=e=>{
+    if(!e.isPrimary||phase!=='dig')return;
+    Shared.unlockAudio();pick=cellAt(e);mine.setPointerCapture(e.pointerId);
+    hover=Mine.cluster(g.grid,pick);paint=true;
+  };
+  mine.onpointerup=e=>{
+    if(!e.isPrimary)return;
+    const i=cellAt(e);
+    hover=[];paint=true;
+    if(i===pick&&i>=0)playerMine(i);
+    pick=null;
+  };
+  mine.onpointercancel=()=>{pick=null;hover=[];paint=true;};
+  for(let i=0;i<6;i++){
+    const btn=document.createElement('button');btn.append(makeFace(null));$('hand').append(btn);
+    btn.onpointerdown=e=>{
+      if(!e.isPrimary||btn.disabled)return;
+      btn.setPointerCapture(e.pointerId);
+      drag={i,x:e.clientX,y:e.clientY,move:false};
+      face($('ghost'),g.teams[0].hand[i]);
+    };
+    const target=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('.slot.filled');
+    btn.onpointermove=e=>{
+      if(!drag||!e.isPrimary)return;
+      if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7&&!drag.move)return;
+      drag.move=true;
+      $('ghost').hidden=false;Object.assign($('ghost').style,{left:e.clientX+'px',top:e.clientY+'px'});
+      document.querySelector('.slot.over')?.classList.remove('over');
+      target(e)?.classList.add('over');
+    };
+    btn.onpointerup=e=>{
+      if(!drag||!e.isPrimary)return;
+      const j=Array.from($('hand').children).indexOf(target(e));
+      if(!drag.move)select(i);
+      else if(j>=0&&i!==j){selection=[i,j];renderUI();if(phase==='choose')deploy();}
+      btn.onpointercancel();
+    };
+    btn.onpointercancel=()=>{drag=null;$('ghost').hidden=true;document.querySelector('.slot.over')?.classList.remove('over');};
+    btn.onclick=e=>{if(!e.detail&&!e.pointerType)select(i);};
+  }
+  $('launch').onclick=deploy;
+  function toggleAudio(){
+    Shared.sound(!save.mute);$('audio').classList.toggle('muted',save.mute);
+    $('audio').setAttribute('aria-pressed',String(!save.mute));persist();
+  }
+  $('audio').onclick=()=>{save.mute=!save.mute;toggleAudio();cue([350,570]);};
+  function show(title,html,back){
+    content.innerHTML='<div class="dialogTitle"><h2>'+title+'</h2><button aria-label="关闭" class="close">×</button></div>'+html;
+    content.querySelector('.close').onclick=back||(()=>panel.close());
+    if(!panel.open)panel.showModal();
+    panel.scrollTop=0;
+  }
+  function guide(){
+    show('这俩也能合？','<p><b>① 挖矿</b>　点至少 2 块相连的同色矿，挖 3 块得两只，挖 5 块额外送一只随机动物。最多留 6 只，挖够 6 块还有援军直接出战。</p>'+
+      '<p><b>② 抢蛋</b>　四颗金星围住了龙蛋。挖掉最后一颗，地底恶龙就加入你的队伍！对方也能抢。</p>'+
+      '<p><b>③ 变异</b>　挖完后拖动一只到另一只身上，或点选后出战。同种进化，不同种杂交。想留一手也可以只派一只。</p>'+
+      '<p><b>④ 推塔</b>　双方各挖一次后自动交战。先拆掉对方基地获胜，14 回合后比剩余塔血。</p>'+
+      '<p>本机战绩　'+save.wins+' 胜 / '+save.plays+' 局　最高连胜 '+save.best+'</p>'+
+      '<div class="row"><button class="secondary" id="mode">'+(g.hard?'普通':'困难')+'人机 · 新局</button><button class="primary" id="go">继续游戏</button></div>');
+    $('mode').onclick=()=>{panel.close();newGame(!g.hard);};$('go').onclick=()=>panel.close();
+  }
+  function book(tab=0){
+    const filters=['全部','基础','进化','杂交','隐藏'];
+    show('怪兽图鉴　'+seen.size+'/100','<div class="filters">'+filters.map((s,i)=>'<button class="'+(i===tab?'active':'')+'">'+s+'</button>').join('')+'</div><div id="dex"></div>');
+    content.querySelectorAll('.filters button').forEach((b,i)=>b.onclick=()=>book(i));
+    for(const m of stat){
+      const id=m.id;
+      if(tab&&tab!==(id<12?1:id<24?2:id<90?3:4))continue;
+      const b=document.createElement('button'),known=seen.has(id);
+      b.className=known?'':'unknown';
+      b.append(makeFace(id),known?m.name:'未发现');
+      b.onclick=()=>{
+        const pos=panel.scrollTop;
+        const recipe=id>=90?Mine.secrets[id-90]:id<12?'挖掘对应的动物矿石':m.pair.map(k=>stat[k].name).join(' ＋ ');
+        show(known?m.name:'神秘怪兽','<div class="banner">'+recipe+'</div>'+
+          (known?'<p><b>'+powers[m.skill][0]+'</b>　'+powers[m.skill][1]+'</p><p>生命 '+m.hp+'　攻击 '+m.atk+'　射程 '+m.range+'</p>':'<p>首次获得后就能点亮它。</p>'),
+          ()=>{book(tab);panel.scrollTop=pos;});
+        const face=makeFace(id,'portrait');if(!known)face.style.filter='brightness(0) opacity(.55)';
+        content.querySelector('.banner').before(face);
+      };
+      $('dex').append(b);
+    }
+  }
+  function finish(result){
+    save.plays++;save.streak=result>0?save.streak+1:0;if(result>0)save.wins++;
+    save.best=Math.max(save.streak,save.best);persist();
+    cue(result>0?[390,500,585,780]:[410,330,245]);
+    show(result>0?'对面塌了！':result<0?'矿塔失守':'势均力敌',
+      '<div class="banner">我方 '+g.teams[0].hp+'　:　'+g.teams[1].hp+' 对手</div>'+
+      '<p>第 '+g.round+' 回合　挖矿 '+g.teams[0].ore+' 块　抢蛋 '+g.teams[0].eggs+' 次</p>'+
+      '<p>本局新发现 · '+(newIds.map(id=>stat[id].name).join('、')||'暂无')+'</p><p>当前连胜 '+save.streak+'　最佳连胜 '+save.best+'</p>'+
+      '<div class="row"><button class="secondary" id="switch">换'+(g.hard?'普通':'困难')+'人机</button><button class="primary" id="again">再挖一局</button></div>',()=>{panel.close();newGame();});
+    $('switch').onclick=()=>{panel.close();newGame(!g.hard);};
+    $('again').onclick=()=>{panel.close();newGame();};
+  }
+  $('guide').onclick=guide;$('bookBtn').onclick=()=>book();
+  panel.oncancel=e=>{if(phase==='over')e.preventDefault();};
+  panel.onclick=e=>{if(e.target===panel&&phase!=='over')panel.close();};
+  window.addEventListener('resize',()=>{resize();lastPaint=-1;});
+  $('reload').onclick=()=>location.reload();
+  const slow=setTimeout(()=>{$('loading').querySelector('p').textContent='矿洞还在加载，可以继续等或重试';$('reload').hidden=false;},15000);
+  Promise.all(['set0','set1','set2','set3','set4','arena'].map(load)).then(loaded=>{
+    clearTimeout(slow);
+    images.push(...loaded);resize();newGame();$('loading').hidden=true;
+    $('audio').classList.toggle('muted',save.mute);
+    if(save.mute)Shared.sound(false);
+    requestAnimationFrame(tick);
+  }).catch(err=>{
+    clearTimeout(slow);console.error(err);$('loading').querySelector('p').textContent='矿洞没加载完，请重试';
+    $('reload').hidden=false;
+  });
+})();
+
+</script>
+</body></html>
