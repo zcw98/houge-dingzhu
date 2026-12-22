@@ -645,12 +645,12 @@ if(typeof module!=='undefined')module.exports=Burrow;
    try{localStorage.setItem('burrow.mute',muted?'1':'0');}catch{}
  };
  // A fast dig can suppress the browser's next synthetic click.
- for(const button of [$('pause'),$('sound')]){
+ for(const button of document.querySelectorAll('button')){
    button.addEventListener('touchend',e=>{
      if(!e.cancelable||e.changedTouches.length!==1)return;
      e.preventDefault();
      const {clientX,clientY}=e.changedTouches[0];
-     if(document.elementFromPoint(clientX,clientY)===button)button.click();
+     if(button.contains(document.elementFromPoint(clientX,clientY)))button.click();
    },{passive:false});
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&g?.state==='play')pause();});
