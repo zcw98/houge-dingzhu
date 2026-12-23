@@ -25,6 +25,8 @@ header svg{pointer-events:none;width:53%;height:53%;stroke:currentColor;fill:non
 h1{margin:0;color:#fff4ca;font-weight:1000;font-size:9.2cqw;letter-spacing:.045em;transform:skew(-7deg) rotate(-2deg);-webkit-text-stroke:1.35cqw #55260d;paint-order:stroke fill;text-shadow:0 .65cqw 0 #5a270c,0 1.1cqw 0 #763911,0 1.65cqw 1cqw #58240966}
 h1 span{color:#ffda4d}
 #goal{position:absolute;top:9%;width:100%;text-align:center;color:#3b200e;font-size:3.7cqw;letter-spacing:.05em;text-shadow:0 1px 3px white,0 -1px 3px white,2px 0 3px #fff9d0,-2px 0 3px #fff9d0}
+#overview{margin-left:2cqw;text-shadow:inherit;text-decoration:underline;text-underline-offset:.45cqw;padding:2.6cqw 1cqw;margin-block:-2.6cqw}
+.live #overview{display:none}
 #scores{position:absolute;inset:15.3% 4% auto;display:flex;align-items:center;gap:3.5%;height:6.4%;z-index:1;text-shadow:0 2px 3px #351602;pointer-events:none}
 .side{width:39%;position:relative;display:flex;align-items:center;gap:2.4cqw;color:var(--blue);padding:0 1cqw 2.6cqw;font-size:4cqw;line-height:1}
 .rival{color:var(--red);flex-direction:row-reverse}
@@ -52,6 +54,18 @@ h2{font-size:7.4cqw;line-height:1.15;letter-spacing:.02em;margin:1cqw 0 3cqw;fon
 #message p{margin:.8cqw 0}
 #message strong{font-weight:800;color:#884014}
 #message .total{font:900 8.4cqw/1.4 Arial,sans-serif;color:#814814}
+#plots{display:grid;grid-template-columns:repeat(4,1fr);gap:1.5cqw;margin:2.8cqw 0}
+#plots button{font-weight:800;font-size:4.3cqw;padding:1cqw 0;line-height:1.35;border-radius:2cqw;background:#ffce67;color:#5f310e;box-shadow:inset 0 -.65cqw #80370033}
+#plots small{display:block;font-size:3.25cqw}
+#plots .owned{background:#067f77;color:white}
+#plots .enemy{background:#be442b;color:white}
+#plots button:disabled{background:#e7c896;color:#765639;cursor:default;box-shadow:none}
+#plots button[aria-current]{outline:.55cqw solid #6b3410;outline-offset:.25cqw}
+#plots button:focus-visible{outline:.7cqw solid #291407;outline-offset:.25cqw}
+#message .gold{color:#89500b;font-weight:800}
+#message .warning{color:#9b2715;font-weight:700}
+#tray section:has(#plots){margin-top:12cqw;padding-bottom:3.4cqw}
+#tray section:has(#plots) #message{margin-bottom:2.8cqw}
 .total b:first-child{color:#007873}.total b:last-child{color:#b5371a}
 #resume{font-size:5cqw;font-weight:900;color:#fff;letter-spacing:.05em;width:100%;min-height:12cqw;background:linear-gradient(#1ba99d,#007c7b);border-radius:6cqw;box-shadow:0 .9cqw #075559,inset 0 .5cqw #bafff64d;text-shadow:0 .3cqw #043a39;margin:0 0 1.5cqw}
 #fresh{font-size:4cqw;min-height:11cqw;color:#764521;width:100%;margin-top:1.2cqw}
@@ -70,7 +84,7 @@ h2{font-size:7.4cqw;line-height:1.15;letter-spacing:.02em;margin:1cqw 0 3cqw;fon
     <h1>你挖<span>我吃</span></h1>
     <button id="pause" aria-label="玩法与暂停"><svg viewBox="0 0 24 24"><path class="bars" d="M8 5v14m8-14v14"/><g class="question"><path d="M7.5 8C7.5 2 17 2 17 8c0 4-5 3.5-5 6.5M12 19h.01"/></g></svg></button>
   </header>
-  <div id="goal">先吃到 40 分获胜</div>
+  <div id="goal"><span id="target">先吃到 40 分获胜</span><button id="overview" hidden>土地总览 ›</button></div>
   <div id="scores">
     <div class="side mine"><span>我</span><b id="left">0</b><i><u></u></i></div>
     <span id="timer" aria-label="剩余时间">28<small>秒</small></span>
@@ -93,16 +107,43 @@ h2{font-size:7.4cqw;line-height:1.15;letter-spacing:.02em;margin:1cqw 0 3cqw;fon
 <script>
 'use strict';
 const Burrow=(()=>{
-  const W=400,H=506,GOAL=40,TIME=28,BRUSH=24,STEP=1/100;
+  const W=400,H=506,GOAL=40,TIME=28,BRUSH=24,STEP=1/100,LANDS=12;
   const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
   function dice(seed){
     let n=(seed>>>0)||1;
     return ()=>{n=(Math.imul(1664525,n)+1013904223)>>>0;return n/4294967296;};
   }
+  // Lands unlock in order, so the first-capture count also tracks the deepest win.
+  function campaign(saved){
+    if(Number.isSafeInteger(saved?.seed)&&Number.isInteger(saved.gold)&&saved.gold>=0&&saved.gold<=LANDS&&
+       Number.isInteger(saved.level)&&saved.level>=1&&saved.level<=Math.min(LANDS,saved.gold+1)&&
+       Array.isArray(saved.owners)&&saved.owners.length===LANDS&&saved.owners.every((v,i)=>
+         i<saved.gold?v===0||v===1:v===-1||(i===saved.gold&&v===1)))return saved;
+    return {seed:Date.now(),level:1,gold:0,owners:Array(LANDS).fill(-1)};
+  }
+  function landGame(run,level){
+    if(!Number.isInteger(level)||level<1||level>Math.min(run.gold+1,LANDS))throw new RangeError('Land locked');
+    const g=create(run.seed+Math.imul(level,2654435761),level);
+    g.score[0]=Math.floor(run.gold/3);
+    return g;
+  }
+  function settle(run,g){
+    if(g.state!=='done'||g.settled)return;
+    g.settled=true;
+    const i=g.level-1,previous=run.owners[i];
+    const reward=g.result===0&&i===run.gold;
+    if(g.result!==-1)run.owners[i]=g.result;
+    if(reward)run.gold++;
+    const rival=run.owners.indexOf(1);
+    run.level=g.result!==0?g.level:run.gold<LANDS?run.gold+1:rival>=0?rival+1:g.level;
+    return {previous,reward,complete:run.owners.every(owner=>owner===0)};
+  }
   function create(seed=Date.now(),level=1,layoutIndex=level-1){
     const rand=dice(seed),map=new Int8Array((W/2)*(H/2));
-    const g={seed,level,rand,map,time:TIME,state:'ready',balls:[],bags:[],rocks:[],score:[0,0],stolen:[0,0],
-      pops:[0,0],cuts:[],events:[],result:null,player:{queue:[],tip:null},ai:{queue:[],tip:null,wait:1.5},t:0};
+    const depth=clamp(level-1,0,LANDS-1),timeLimit=TIME-depth;
+    const g={seed,level,depth,timeLimit,rand,map,time:timeLimit,state:'ready',balls:[],bags:[],rocks:[],score:[0,0],stolen:[0,0],
+      pops:[0,0],cuts:[],events:[],result:null,player:{queue:[],tip:null},
+      ai:{queue:[],tip:null,wait:1.65-depth*.12,speed:154+depth*25},t:0};
     const jitter=n=>Math.round((rand()*2-1)*n);
     const flip=rand()<.5?-1:1;
     const layouts=[
@@ -115,7 +156,10 @@ const Burrow=(()=>{
     ];
     g.layout=layoutIndex%layouts.length;
     const layout=layouts[g.layout];
-    g.rocks=layout.rocks.map(([x,y],i)=>({x:x+(i===3?flip*10:jitter(10)),y:y+jitter(8),r:i===3?20:23}));
+    g.rocks=layout.rocks.map(([x,y],i)=>({x:x+(i===3?flip*10:jitter(10)),y:y+jitter(8),r:(i===3?20:23)+Math.min(4,Math.floor(depth/3))}));
+    if(depth>=3)g.rocks.push({x:148,y:435,r:18});
+    if(depth>=6)g.rocks.push({x:[158,152,163][g.layout],y:[325,315,155][g.layout],r:17});
+    if(depth>=9)g.rocks.push({x:68,y:414,r:20});
     const lots=[{n:10,hot:false},{n:6,hot:true},{n:9,hot:true}];
     for(let i=lots.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[lots[i],lots[j]]=[lots[j],lots[i]];}
     for(const [x,y] of layout.bags){
@@ -198,7 +242,7 @@ const Burrow=(()=>{
     const choose=(x,y,value)=>{
       if(y>H-28)return;
       const distance=Math.hypot(x-311,H-y);
-      const score=value-distance*.03+g.rand()*4-Math.max(0,165-x)*.045;
+      const score=value-distance*.03+g.rand()*(4-g.depth*.26)-Math.max(0,165-x)*.045;
       if(score>best){best=score;target={x,y};}
     };
     for(const s of g.bags)if(!s.open)choose(s.x,s.y,12);
@@ -221,7 +265,7 @@ const Burrow=(()=>{
     }
     route.push({x:tx,y:H-2});
     ai.tip={x,y};ai.queue=route;
-    ai.wait=1.1+g.rand()*.48;
+    ai.wait=1.1+g.rand()*.48-g.depth*.09;
   }
   const spokes=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
   function reflect(a,nx,ny,push){
@@ -301,16 +345,16 @@ const Burrow=(()=>{
   }
   function tick(g){
     if(g.state!=='play')return;
-    g.t+=STEP;g.time=Math.max(0,TIME-g.t);
+    g.t+=STEP;g.time=Math.max(0,g.timeLimit-g.t);
     move(g,g.player,580*STEP,0);
-    if(g.ai.queue.length)move(g,g.ai,(154+Math.min(4,g.level-1)*19)*STEP,1);
+    if(g.ai.queue.length)move(g,g.ai,g.ai.speed*STEP,1);
     else if((g.ai.wait-=STEP)<=0)think(g);
     physics(g);
     if(g.time<=.0001||Math.max(...g.score)>=GOAL||(!g.balls.length&&g.bags.every(s=>s.open))){
       g.state='done';g.result=g.score[0]===g.score[1]?-1:g.score[0]>g.score[1]?0:1;
     }
   }
-  return {W,H,TIME,GOAL,STEP,BRUSH,create,order,tick};
+  return {W,H,TIME,GOAL,STEP,BRUSH,LANDS,campaign,landGame,settle,create,order,tick};
 })();
 if(typeof module!=='undefined')module.exports=Burrow;
 
@@ -328,7 +372,16 @@ if(typeof module!=='undefined')module.exports=Burrow;
  const imgs={},score=[$('left'),$('right')],fills=document.querySelectorAll('.side u');
  let g,raf=0,at=0,carry=0,drag=null,muted=false,best=0,soundCtx,tipUntil=0,focused,keys=new Set(),cursor;
  let parts=[],floaters=[],flying=[],ate=[0,0],pings=[0,0],lastPop=-1,lastSteal=-1,finish=0;
- const storeKey='burrow.best.v1';
+ const storeKey='burrow.best.v1',landKey='burrow.lands.v1';
+ let saved,canSave=true;
+ try{saved=JSON.parse(localStorage.getItem(landKey));}catch{}
+ const run=B.campaign(saved);
+ function saveLands(){
+   try{localStorage.setItem(landKey,JSON.stringify(run));canSave=true;}catch{canSave=false;}
+ }
+ function saveWarning(){
+   return canSave?'':'<p class="warning">浏览器未能保存，进度仅本次有效。</p>';
+ }
  try{best=Number(localStorage.getItem(storeKey))||0;muted=localStorage.getItem('burrow.mute')==='1';}catch{}
  function audio(){
    if(muted)return;
@@ -562,19 +615,23 @@ if(typeof module!=='undefined')module.exports=Burrow;
    cancelAnimationFrame(raf);at=0;carry=0;
    raf=requestAnimationFrame(frame);
  }
- function reset(seed,level,layout){
-   clearTimeout(finish);g=B.create(seed,level,layout);
+ function reset(level){
+   clearTimeout(finish);g=B.landGame(run,level);
+   run.level=level;saveLands();
    for(const layer of [rim,tunnel])layer.clearRect(0,0,W,616);
    drag=null;keys.clear();cursor=null;floaters=[];parts=[];flying=[];ate=[0,0];pings=[0,0];tipUntil=0;lastPop=lastSteal=-1;
    $('tray').hidden=true;$('hint').hidden=false;$('tip').hidden=true;
    $('game').classList.remove('live');
-   $('goal').textContent=level>1?'第 '+level+' 场 · 先到 '+GOAL+' 分':'先吃到 '+GOAL+' 分获胜';
+   const action=run.owners[level-1]===1?'夺回':run.owners[level-1]===0?'守住':'';
+   $('target').textContent=action+'第 '+level+' 块地 · 先到 '+GOAL+' 分';
+   $('overview').hidden=false;
    updateUI();draw(0);loop();
  }
  function begin(x,y){
    if(g.state==='ready'){
      audio();$('hint').hidden=true;$('game').classList.add('live');
-     notice('挖开问号袋，辣椒碰玉米会爆花',2.8);
+     notice(g.level===1?'挖开问号袋，辣椒碰玉米会爆花':
+       g.timeLimit+' 秒抢地'+(g.score[0]?' · 金玉米开局 +'+g.score[0]+' 分':' · 对手挖得更快了'),2.1);
    }
    B.order(g,x,y,true);
  }
@@ -609,12 +666,30 @@ if(typeof module!=='undefined')module.exports=Burrow;
  stage.onblur=()=>{keys.clear();cursor=null;};
  function modal(title,body,label,alt,primary,secondary,portrait){
    $('heading').textContent=title;$('message').innerHTML=body;
-   $('resume').textContent=label;$('fresh').textContent=alt;
+   $('resume').textContent=label;$('fresh').textContent=alt;$('fresh').hidden=!alt;
    $('resume').onclick=primary;$('fresh').onclick=secondary;
    const p=document.createElement('canvas');p.width=320;p.height=292;
    sprite(p.getContext('2d'),imgs.critters,2,portrait,160,145,301,287);
    $('portrait').replaceChildren(p);
    focused=document.activeElement;$('tray').hidden=false;$('resume').focus({preventScroll:true});
+ }
+ function lands(){
+   if(!g||!['ready','done'].includes(g.state))return;
+   cancelAnimationFrame(raf);g.state='map';keys.clear();cursor=null;
+   const mine=run.owners.filter(v=>v===0).length,rival=run.owners.filter(v=>v===1).length;
+   const plots=run.owners.map((owner,i)=>{
+     const locked=i>run.gold;
+     const who=locked?'未解锁':owner===0?'我的':owner===1?'对手':'可抢';
+     return '<button data-level="'+(i+1)+'" class="'+(owner===0?'owned':owner===1?'enemy':'')+'"'+
+       (locked?' disabled':'')+(i+1===g.level?' aria-current="location"':'')+'>'+(i+1)+'<small>'+who+'</small></button>';
+   }).join('');
+   const body='<div class="total"><b>我 '+mine+'</b> · <b>对手 '+rival+'</b></div>'+
+     '<div id="plots">'+plots+'</div><p>点地块再战，赢下新地解锁下一块。</p>'+
+     '<p class="gold">金玉米 '+run.gold+' 粒 · '+(run.gold<3?'每 3 粒开局多 1 分':'开局 +'+Math.floor(run.gold/3)+' 分')+'</p>'+saveWarning();
+   modal('土地总览',body,(g.level===run.level?'回到':'前往')+'第 '+run.level+' 块地','',()=>reset(run.level),null,0);
+   for(const button of $('plots').querySelectorAll('button:not(:disabled)')){
+     button.onclick=()=>reset(Number(button.dataset.level));
+   }
  }
  function pause(){
    if(!g||!['ready','play'].includes(g.state))return;
@@ -623,47 +698,58 @@ if(typeof module!=='undefined')module.exports=Burrow;
    modal(was==='ready'?'抢粮怎么玩':'已暂停',
      '<p>划开泥土，绕过石头，把粮食引进<strong>左边蓝碗</strong>。从对手的地道下方挖条岔路，还能截走它的粮。</p>'+
      '<p>问号袋里藏着粮食。辣椒碰到玉米会爆花，每粒爆米花值 <strong>2 分</strong>。</p>'+
-     '<p>先到 40 分就赢。时间到，比谁分高。</p>',
-     was==='ready'?'知道了':'继续抢粮','重新挖这块地',resume,()=>reset(g.seed,g.level,g.layout),0);
+     '<p>先到 40 分就赢。时间到，比谁分高。赢家占地，平局归属不变。</p>'+
+     '<p>首次占地得 1 粒金玉米，每集齐 3 粒，今后开局多 1 分。</p>'+saveWarning(),
+     was==='ready'?'知道了':'继续抢粮','重新挖这块地',resume,()=>reset(g.level),0);
  }
  function end(){
    drag=null;keys.clear();$('tip').hidden=true;
    const [a,b]=g.score,won=g.result===0,drawn=g.result===-1;
+   const {previous,reward,complete}=B.settle(run,g);
+   saveLands();
    best=Math.max(best,a);try{localStorage.setItem(storeKey,String(best));}catch{}
    [330,440,660].forEach((v,i)=>tone(won?v:600-i*145,.19,won?v*1.1:v*.83,.055,i*.09));
    finish=setTimeout(()=>{
-     const title=drawn?'打个平手':won?'这窝归你了！':('差了 '+(b-a)+' 分');
-     const line=g.stolen[0]?'你从对手那儿截走了 '+g.stolen[0]+' 分':g.stolen[1]?'被对手截走了 '+g.stolen[1]+' 分':'试试从对手的地道下方挖条岔路';
-     const body='<div class="total"><b>'+a+'</b> : <b>'+b+'</b></div><p>'+line+'</p><p>本场爆出 '+(g.pops[0]+g.pops[1])+' 粒花 · 最高 '+best+' 分</p>';
-     const same=()=>reset(g.seed,g.level,g.layout),another=()=>reset(Date.now(),won?g.level+1:g.level,g.layout+1);
-     modal(title,body,won?'下一场':'同一块地再来',won?'重玩这块地':'换块地',won?another:same,won?same:another,drawn?0:2+g.result);
+     const title=drawn?'平局，归属不变':!won?'这块地归对手了':complete?'全部土地归你了！':
+       previous===1?'抢回来了！':previous===0?'守住了！':'这块地归你了！';
+     const count=run.owners.filter(v=>v===0).length;
+     const prize=reward?'<p class="gold">金玉米 +1 · '+(run.gold%3===0?'以后开局 +'+run.gold/3+' 分':'再集 '+(3-run.gold%3)+' 粒，开局多 1 分')+'</p>':'';
+     const line=drawn?'再来一局，分出胜负':won?'已占 '+count+' / '+B.LANDS+' 块地':'再赢一局就能抢回第 '+g.level+' 块地';
+     const steal=g.stolen[0]?'截胡 '+g.stolen[0]+' 分':g.stolen[1]?'被截 '+g.stolen[1]+' 分':'';
+     const body='<div class="total"><b>'+a+'</b> : <b>'+b+'</b></div><p>'+line+'</p>'+prize+
+       '<p>'+(steal?steal+' · ':'')+'爆花 '+(g.pops[0]+g.pops[1])+' 粒 · 最高 '+best+' 分</p>'+saveWarning();
+     const next=drawn?'再来一局':!won?'抢回来':complete?'再守一次':(run.owners[run.level-1]===1?'夺回':'抢')+'第 '+run.level+' 块地';
+     modal(title,body,next,'土地总览',()=>reset(run.level),lands,drawn?0:2+g.result);
    },reduced?0:500);
  }
- $('pause').onclick=pause;
+ $('pause').onclick=pause;$('overview').onclick=lands;
  $('sound').onclick=()=>{
    muted=!muted;audio();soundUI();tone(710,.16,925);
    try{localStorage.setItem('burrow.mute',muted?'1':'0');}catch{}
  };
  // A fast dig can suppress the browser's next synthetic click.
- for(const button of document.querySelectorAll('button')){
-   button.addEventListener('touchend',e=>{
-     if(!e.cancelable||e.changedTouches.length!==1)return;
-     e.preventDefault();
-     const {clientX,clientY}=e.changedTouches[0];
-     if(button.contains(document.elementFromPoint(clientX,clientY)))button.click();
-   },{passive:false});
- }
+ $('game').addEventListener('touchend',e=>{
+   const button=e.target.closest('button');
+   if(!button||!e.cancelable||e.changedTouches.length!==1)return;
+   e.preventDefault();
+   const {clientX,clientY}=e.changedTouches[0];
+   if(button.contains(document.elementFromPoint(clientX,clientY)))button.click();
+ },{passive:false});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&g?.state==='play')pause();});
  document.addEventListener('keydown',e=>{
-   if(e.key==='Escape'){if(g?.state==='paused')$('resume').click();else pause();}
-   if(e.key==='Tab'&&!$('tray').hidden){e.preventDefault();(document.activeElement===$('resume')?$('fresh'):$('resume')).focus();}
+   if(e.key==='Escape'){if(g?.state==='paused'||g?.state==='map')$('resume').click();else pause();}
+   if(e.key==='Tab'&&!$('tray').hidden){
+     e.preventDefault();
+     const list=[...$('tray').querySelectorAll('button:not(:disabled):not([hidden])')];
+     list[(list.indexOf(document.activeElement)+(e.shiftKey?-1:1)+list.length)%list.length].focus();
+   }
  });
  soundUI();
  const artwork=['food','critters','soil'];
  Promise.all(artwork.map(name=>load(name))).then(()=>{
    $('loading').hidden=true;
    tunnelFill=tunnelTexture();
-   reset(Date.now(),1);
+   reset(run.level);
    if(window.burrowPreview)Promise.allSettled(artwork.map(name=>load(name,true)));
  }).catch(()=>{$('loading').textContent='图片没加载好，请刷新重试';});
 })();
