@@ -51,9 +51,14 @@ h2{font-size:7.4cqw;line-height:1.15;letter-spacing:.02em;margin:1cqw 0 3cqw;fon
 #message p{margin:.8cqw 0}
 #message strong{font-weight:800;color:#884014}
 #message .total{font:900 8.4cqw/1.4 Arial,sans-serif;color:#814814}
-#plots{display:grid;grid-template-columns:repeat(4,1fr);gap:1.5cqw;margin:2.8cqw 0}
-#plots button{font-weight:800;font-size:4.3cqw;padding:1cqw 0;line-height:1.35;border-radius:2cqw;background:#ffce67;color:#5f310e;box-shadow:inset 0 -.65cqw #80370033}
-#plots small{display:block;font-size:3.25cqw}
+#plots{position:relative;height:min(58dvh,540px);overflow-y:auto;isolation:isolate;margin:2.8cqw 0;padding:0 0 3cqw;border-radius:3cqw;background:linear-gradient(90deg,#e8c27a55,#fff2bf66 50%,#e8c27a55);box-shadow:inset 0 0 0 .6cqw #8a4b1d55,inset 0 0 2cqw #9e5a1d33}
+.route-canvas{position:relative;width:100%}
+.surface-mark{font-size:3.5cqw;color:#764521;margin:1cqw 0 -1cqw;font-weight:900}
+.route-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.route-lines polyline{fill:none;stroke:#8b4c27;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 1;filter:drop-shadow(0 1px 0 #fff1b055)}
+#plots button{position:absolute;translate:-50% 0;z-index:1;width:19cqw;min-height:13cqw;font-weight:800;font-size:4.3cqw;padding:1cqw 0;line-height:1.15;border-radius:50%;background:#ffce67;color:#5f310e;box-shadow:inset 0 -.65cqw #80370033,0 .55cqw 0 #9a5a2888;border:.65cqw solid #fff1b2}
+#plots button b{display:block;font-size:5.5cqw;line-height:1}
+#plots small{display:block;font-size:3.05cqw;margin-top:.6cqw}
 #plots .owned{background:#067f77;color:white}
 #plots .enemy{background:#be442b;color:white}
 #plots button:disabled{background:#e7c896;color:#765639;cursor:default;box-shadow:none}
@@ -103,7 +108,7 @@ h2{font-size:7.4cqw;line-height:1.15;letter-spacing:.02em;margin:1cqw 0 3cqw;fon
 <script>
 'use strict';
 const Burrow=(()=>{
-  const W=400,H=506,BRUSH=24,STEP=1/100,LANDS=12;
+  const W=400,H=506,BRUSH=24,STEP=1/100,LANDS=40;
   const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
   function dice(seed){
     let n=(seed>>>0)||1;
@@ -111,10 +116,14 @@ const Burrow=(()=>{
   }
   // Lands unlock in order, so the first-capture count also tracks the deepest win.
   function campaign(saved){
-    if(Number.isSafeInteger(saved?.seed)&&Number.isInteger(saved.gold)&&saved.gold>=0&&saved.gold<=LANDS&&
-       Number.isInteger(saved.level)&&saved.level>=1&&saved.level<=Math.min(LANDS,saved.gold+1)&&
-       Array.isArray(saved.owners)&&saved.owners.length===LANDS&&saved.owners.every((v,i)=>
-         i<saved.gold?v===0||v===1:v===-1||(i===saved.gold&&v===1)))return saved;
+    const valid=Number.isSafeInteger(saved?.seed)&&Number.isInteger(saved.gold)&&saved.gold>=0&&saved.gold<=LANDS&&
+      Number.isInteger(saved.level)&&saved.level>=1&&saved.level<=Math.min(LANDS,saved.gold+1)&&
+      Array.isArray(saved.owners)&&saved.owners.length>=saved.gold&&saved.owners.length<=LANDS&&saved.owners.every((v,i)=>
+        i<saved.gold?v===0||v===1:v===-1||(i===saved.gold&&v===1));
+    if(valid){
+      if(saved.owners.length<LANDS)saved.owners.push(...Array(LANDS-saved.owners.length).fill(-1));
+      return saved;
+    }
     return {seed:Date.now(),level:1,gold:0,owners:Array(LANDS).fill(-1)};
   }
   function landGame(run,level){
@@ -139,7 +148,7 @@ const Burrow=(()=>{
     const depth=clamp(level-1,0,LANDS-1);
     const g={seed,level,depth,rand,map,state:'ready',balls:[],bags:[],rocks:[],pockets:[],score:[0,0],stolen:[0,0],
       pops:[0,0],cuts:[],events:[],result:null,player:{queue:[],tip:null},
-      ai:{queue:[],tip:null,wait:1.65,speed:154},t:0};
+      ai:{queue:[],tip:null,wait:1.65,speed:154},holeScale:Math.max(.56,1-depth*.011),t:0};
     const jitter=n=>Math.round((rand()*2-1)*n);
     const flip=rand()<.5?-1:1;
     const layouts=[
@@ -169,13 +178,14 @@ const Burrow=(()=>{
     }
     const occupied=[
       ...g.rocks.map(({x,y,r})=>({x,y,gap:r+29})),
-      ...g.bags.map(({x,y})=>({x,y,gap:50})),
-      ...g.pockets.map(({x,y})=>({x,y,gap:51})),
+      ...g.bags.map(({x,y})=>({x,y,gap:Math.max(22,34*g.holeScale+4)})),
+      ...g.pockets.map(({x,y})=>({x,y,gap:Math.max(22,32*g.holeScale+4)})),
       ...g.balls.filter(a=>a.type===1).map(({x,y})=>({x,y,gap:42}))
     ];
     function site(gap){
       let selected,score=-Infinity;
-      for(let y=36;y<=476;y+=28)for(let x=36;x<=364;x+=28){
+      const grid=depth>10?20:28;
+      for(let y=30;y<=476;y+=grid)for(let x=30;x<=370;x+=grid){
         let clearance=Infinity;
         for(const item of occupied){
           const distance=Math.hypot(x-item.x,y-item.y),limit=Math.max(gap,item.gap);
@@ -189,33 +199,35 @@ const Burrow=(()=>{
       occupied.push({...selected,gap});
       return selected;
     }
-    // Each deeper land adds another visible corn pocket before adding extra hidden bags.
-    for(let i=0;i<depth;i++){
-      const spot=site(51);
-      if(spot)pocket(g,spot.x,spot.y,4+Math.floor(depth/4),false,-1);
+    // Each deeper land adds one or two visible pockets, while the pockets become smaller.
+    const visibleExtra=depth+Math.floor(depth/2);
+    for(let i=0;i<visibleExtra;i++){
+      const spot=site(Math.max(22,32*g.holeScale+4));
+      if(spot)pocket(g,spot.x,spot.y,3+Math.floor(depth/8),false,-1);
     }
     for(let i=0;i<Math.floor(depth/3);i++){
-      const spot=site(52);
+      const spot=site(Math.max(24,34*g.holeScale+4));
       if(spot){
-        const n=7+Math.floor(depth/4);
+        const n=6+Math.floor(depth/8);
         g.bags.push({x:spot.x,y:spot.y,n,hot:g.rand()<.55,open:false});
       }
     }
     for(let i=0;i<Math.floor(depth/4);i++){
-      const spot=site(42);
-      if(spot){carve(g,spot.x,spot.y,19,-1);grain(g,spot.x,spot.y,1,-1);}
+      const spot=site(Math.max(21,28*g.holeScale+3));
+      if(spot){carve(g,spot.x,spot.y,19*g.holeScale,-1);grain(g,spot.x,spot.y,1,-1);}
     }
     return g;
   }
   function grain(g,x,y,type,owner){
-    g.balls.push({x,y,vx:0,vy:0,r:type===1?9:7,type,angle:g.rand()*6,last:owner,alive:true});
+    const scale=g.holeScale||1;
+    g.balls.push({x,y,vx:0,vy:0,r:(type===1?9:7)*scale,type,angle:g.rand()*6,last:owner,alive:true});
   }
   function pocket(g,x,y,n,hot,owner){
     g.pockets.push({x,y,n});
-    const r=n>8?32:n>5?27:24;
+    const r=(n>8?32:n>5?27:24)*(g.holeScale||1);
     carve(g,x,y,r,owner);
     for(let i=0;i<n;i++){
-      const a=i*2.4,d=8.3*Math.sqrt(i);
+      const a=i*2.4,d=8.3*(g.holeScale||1)*Math.sqrt(i);
       grain(g,x+Math.cos(a)*d,y+Math.sin(a)*d,i===0&&hot?1:0,owner);
     }
   }
@@ -237,7 +249,8 @@ const Burrow=(()=>{
   function dig(g,x,y,side){
     if(!g.rocks.some(s=>(x-s.x)**2+(y-s.y)**2<(s.r*.76)**2))carve(g,x,y,BRUSH,side);
     for(const bag of g.bags){
-      if(!bag.open&&(bag.x-x)**2+(bag.y-y)**2<34**2){
+      const bagReach=34*(g.holeScale||1);
+      if(!bag.open&&(bag.x-x)**2+(bag.y-y)**2<bagReach**2){
         bag.open=true;
         pocket(g,bag.x,bag.y,bag.n,bag.hot,side);
         g.events.push({kind:'bag',x:bag.x,y:bag.y,n:bag.n,side});
@@ -336,7 +349,7 @@ const Burrow=(()=>{
       a.type=2;a.vx+=(a.x-x)*1.6;a.vy=-85-g.rand()*100;n++;
     }
     if(side>=0)g.pops[side]+=n;
-    carve(g,x,y,49,side);
+    carve(g,x,y,49*(g.holeScale||1),side);
     g.events.push({kind:'pop',x,y,n,side});
   }
   function physics(g){
@@ -500,13 +513,15 @@ if(typeof module!=='undefined')module.exports=Burrow;
    }
    for(const bag of g.bags){
      if(bag.open)continue;
+     const scale=g.holeScale||1;
      c.save();c.shadowBlur=8;c.shadowColor='#2a0d06';c.shadowOffsetY=4;
-     item(6,bag.x,bag.y,56,56,Math.sin(bag.x)*.14);c.restore();
-     text('?',bag.x,bag.y+5,24,'#fff0af',-.08);
+     item(6,bag.x,bag.y,56*scale,56*scale,Math.sin(bag.x)*.14);c.restore();
+     text('?',bag.x,bag.y+5*scale,24*scale,'#fff0af',-.08);
    }
    for(const a of g.balls){
-     const w=a.type===1?34:a.type===2?22:19;
-     if(a.type===1)circle(c,a.x,a.y,16,'#ff671433');
+     const scale=g.holeScale||1;
+     const w=(a.type===1?34:a.type===2?22:19)*scale;
+     if(a.type===1)circle(c,a.x,a.y,16*scale,'#ff671433');
      item(a.type,a.x,a.y,w,w,a.angle);
    }
  }
@@ -658,7 +673,7 @@ if(typeof module!=='undefined')module.exports=Burrow;
    $('tray').hidden=true;$('hint').hidden=false;$('tip').hidden=true;
    $('game').classList.remove('live');
    const action=run.owners[level-1]===1?'夺回':run.owners[level-1]===0?'守住':'';
-   $('target').textContent=action+'第 '+level+' 块地 · '+g.pockets.length+' 窝粮 · 清空比总分';
+   $('target').textContent=action+'第 '+level+' 关 · '+g.pockets.length+' 窝粮 · 清空比总分';
    $('overview').hidden=false;
    updateUI();draw(0);loop();
  }
@@ -712,19 +727,23 @@ if(typeof module!=='undefined')module.exports=Burrow;
    if(!g||!['ready','done'].includes(g.state))return;
    cancelAnimationFrame(raf);g.state='map';keys.clear();cursor=null;
    const mine=run.owners.filter(v=>v===0).length,rival=run.owners.filter(v=>v===1).length;
+   const step=76,routeHeight=(run.owners.length-1)*step+96;
+   const points=run.owners.map((_,i)=>`${i%2?66:34},${i*step+38}`).join(' ');
    const plots=run.owners.map((owner,i)=>{
      const locked=i>run.gold;
      const who=locked?'未解锁':owner===0?'我的':owner===1?'对手':'可抢';
-     return '<button data-level="'+(i+1)+'" class="'+(owner===0?'owned':owner===1?'enemy':'')+'"'+
-       (locked?' disabled':'')+(i+1===g.level?' aria-current="location"':'')+'>'+(i+1)+'<small>'+who+'</small></button>';
+     const x=i%2?66:34;
+     return '<button data-level="'+(i+1)+'" class="'+(owner===0?'owned':owner===1?'enemy':'')+'" style="left:'+x+'%;top:'+(i*step+8)+'px"'+
+       (locked?' disabled':'')+(i+1===g.level?' aria-current="location"':'')+'><b>'+(i+1)+'</b><small>'+who+'</small></button>';
    }).join('');
    const body='<div class="total"><b>我 '+mine+'</b> · <b>对手 '+rival+'</b></div>'+
-     '<div id="plots">'+plots+'</div><p>点地块再战。越深玉米窝越多，每 3 块多一个粮袋。</p>'+
+     '<div class="surface-mark">地表 · 从这里向下闯关</div><div id="plots"><div class="route-canvas" style="height:'+routeHeight+'px"><svg class="route-lines" viewBox="0 0 100 '+routeHeight+'" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+points+'"/></svg>'+plots+'</div></div><p>沿地下路线逐关解锁。越深孔位越多，孔径会逐渐变小，每关再增加粮食或道具。</p>'+
      '<p class="gold">金玉米 '+run.gold+' 粒 · '+(run.gold<3?'每 3 粒开局多 1 分':'开局 +'+Math.floor(run.gold/3)+' 分')+'</p>'+saveWarning();
    modal('土地总览',body,(g.level===run.level?'回到':'前往')+'第 '+run.level+' 块地','',()=>reset(run.level),null,0);
    for(const button of $('plots').querySelectorAll('button:not(:disabled)')){
      button.onclick=()=>reset(Number(button.dataset.level));
    }
+   requestAnimationFrame(()=>{const plots=$('plots');plots.scrollTop=Math.max(0,(run.level-1)*step-150);});
  }
  function pause(){
    if(!g||!['ready','play'].includes(g.state))return;
