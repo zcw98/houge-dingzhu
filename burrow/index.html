@@ -53,7 +53,8 @@ h2{font-size:7.4cqw;line-height:1.15;letter-spacing:.02em;margin:1cqw 0 3cqw;fon
 #message .total{font:900 8.4cqw/1.4 Arial,sans-serif;color:#814814}
 #plots{position:relative;height:min(58dvh,540px);overflow-y:auto;isolation:isolate;margin:2.8cqw 0;padding:0 0 3cqw;border-radius:3cqw;background:linear-gradient(90deg,#e8c27a55,#fff2bf66 50%,#e8c27a55);box-shadow:inset 0 0 0 .6cqw #8a4b1d55,inset 0 0 2cqw #9e5a1d33}
 .route-canvas{position:relative;width:100%}
-.surface-mark{font-size:3.5cqw;color:#764521;margin:1cqw 0 -1cqw;font-weight:900}
+.surface-mark{display:flex;align-items:center;gap:2cqw;font-size:3.5cqw;color:#764521;margin:1cqw 0 -1cqw;font-weight:900}
+.surface-mark:before,.surface-mark:after{content:"";height:.75cqw;flex:1;border-radius:1cqw;background:#7f431f;box-shadow:0 .35cqw 0 #d18a4c}
 .route-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
 .route-lines polyline{fill:none;stroke:#8b4c27;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 1;filter:drop-shadow(0 1px 0 #fff1b055)}
 #plots button{position:absolute;translate:-50% 0;z-index:1;width:19cqw;min-height:13cqw;font-weight:800;font-size:4.3cqw;padding:1cqw 0;line-height:1.15;border-radius:50%;background:#ffce67;color:#5f310e;box-shadow:inset 0 -.65cqw #80370033,0 .55cqw 0 #9a5a2888;border:.65cqw solid #fff1b2}
