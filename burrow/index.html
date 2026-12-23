@@ -140,10 +140,10 @@ const Burrow=(()=>{
   }
   function create(seed=Date.now(),level=1,layoutIndex=level-1){
     const rand=dice(seed),map=new Int8Array((W/2)*(H/2));
-    const depth=clamp(level-1,0,LANDS-1),timeLimit=TIME-depth;
-    const g={seed,level,depth,timeLimit,rand,map,time:timeLimit,state:'ready',balls:[],bags:[],rocks:[],score:[0,0],stolen:[0,0],
+    const depth=clamp(level-1,0,LANDS-1);
+    const g={seed,level,depth,timeLimit:TIME,rand,map,time:TIME,state:'ready',balls:[],bags:[],rocks:[],pockets:[],score:[0,0],stolen:[0,0],
       pops:[0,0],cuts:[],events:[],result:null,player:{queue:[],tip:null},
-      ai:{queue:[],tip:null,wait:1.65-depth*.12,speed:154+depth*25},t:0};
+      ai:{queue:[],tip:null,wait:1.65,speed:154},t:0};
     const jitter=n=>Math.round((rand()*2-1)*n);
     const flip=rand()<.5?-1:1;
     const layouts=[
@@ -156,10 +156,7 @@ const Burrow=(()=>{
     ];
     g.layout=layoutIndex%layouts.length;
     const layout=layouts[g.layout];
-    g.rocks=layout.rocks.map(([x,y],i)=>({x:x+(i===3?flip*10:jitter(10)),y:y+jitter(8),r:(i===3?20:23)+Math.min(4,Math.floor(depth/3))}));
-    if(depth>=3)g.rocks.push({x:148,y:435,r:18});
-    if(depth>=6)g.rocks.push({x:[158,152,163][g.layout],y:[325,315,155][g.layout],r:17});
-    if(depth>=9)g.rocks.push({x:68,y:414,r:20});
+    g.rocks=layout.rocks.map(([x,y],i)=>({x:x+(i===3?flip*10:jitter(10)),y:y+jitter(8),r:i===3?20:23}));
     const lots=[{n:10,hot:false},{n:6,hot:true},{n:9,hot:true}];
     for(let i=lots.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[lots[i],lots[j]]=[lots[j],lots[i]];}
     for(const [x,y] of layout.bags){
@@ -174,12 +171,51 @@ const Burrow=(()=>{
       const px=x+jitter(5),py=y+jitter(4);
       carve(g,px,py,19,-1);grain(g,px,py,1,-1);
     }
+    const occupied=[
+      ...g.rocks.map(({x,y,r})=>({x,y,gap:r+29})),
+      ...g.bags.map(({x,y})=>({x,y,gap:50})),
+      ...g.pockets.map(({x,y})=>({x,y,gap:51})),
+      ...g.balls.filter(a=>a.type===1).map(({x,y})=>({x,y,gap:42}))
+    ];
+    function site(gap){
+      let selected,score=-Infinity;
+      for(let y=36;y<=476;y+=28)for(let x=36;x<=364;x+=28){
+        let clearance=Infinity;
+        for(const item of occupied){
+          const distance=Math.hypot(x-item.x,y-item.y),limit=Math.max(gap,item.gap);
+          if(distance<=limit){clearance=-Infinity;break;}
+          clearance=Math.min(clearance,distance-limit);
+        }
+        const rank=clearance+g.rand()*5;
+        if(rank>score){score=rank;selected={x,y};}
+      }
+      if(!selected||score===-Infinity)return null;
+      occupied.push({...selected,gap});
+      return selected;
+    }
+    // Each deeper land adds another visible corn pocket before adding extra hidden bags.
+    for(let i=0;i<depth;i++){
+      const spot=site(51);
+      if(spot)pocket(g,spot.x,spot.y,4+Math.floor(depth/4),false,-1);
+    }
+    for(let i=0;i<Math.floor(depth/3);i++){
+      const spot=site(52);
+      if(spot){
+        const n=7+Math.floor(depth/4);
+        g.bags.push({x:spot.x,y:spot.y,n,hot:g.rand()<.55,open:false});
+      }
+    }
+    for(let i=0;i<Math.floor(depth/4);i++){
+      const spot=site(42);
+      if(spot){carve(g,spot.x,spot.y,19,-1);grain(g,spot.x,spot.y,1,-1);}
+    }
     return g;
   }
   function grain(g,x,y,type,owner){
     g.balls.push({x,y,vx:0,vy:0,r:type===1?9:7,type,angle:g.rand()*6,last:owner,alive:true});
   }
   function pocket(g,x,y,n,hot,owner){
+    g.pockets.push({x,y,n});
     const r=n>8?32:n>5?27:24;
     carve(g,x,y,r,owner);
     for(let i=0;i<n;i++){
@@ -265,7 +301,7 @@ const Burrow=(()=>{
     }
     route.push({x:tx,y:H-2});
     ai.tip={x,y};ai.queue=route;
-    ai.wait=1.1+g.rand()*.48-g.depth*.09;
+    ai.wait=1.1+g.rand()*.48;
   }
   const spokes=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
   function reflect(a,nx,ny,push){
@@ -347,7 +383,7 @@ const Burrow=(()=>{
     if(g.state!=='play')return;
     g.t+=STEP;g.time=Math.max(0,g.timeLimit-g.t);
     move(g,g.player,580*STEP,0);
-    if(g.ai.queue.length)move(g,g.ai,g.ai.speed*STEP,1);
+    if(g.ai.queue.length)move(g,g.ai,154*STEP,1);
     else if((g.ai.wait-=STEP)<=0)think(g);
     physics(g);
     if(g.time<=.0001||Math.max(...g.score)>=GOAL||(!g.balls.length&&g.bags.every(s=>s.open))){
@@ -623,15 +659,15 @@ if(typeof module!=='undefined')module.exports=Burrow;
    $('tray').hidden=true;$('hint').hidden=false;$('tip').hidden=true;
    $('game').classList.remove('live');
    const action=run.owners[level-1]===1?'夺回':run.owners[level-1]===0?'守住':'';
-   $('target').textContent=action+'第 '+level+' 块地 · 先到 '+GOAL+' 分';
+   $('target').textContent=action+'第 '+level+' 块地 · '+g.pockets.length+' 窝粮';
    $('overview').hidden=false;
    updateUI();draw(0);loop();
  }
  function begin(x,y){
    if(g.state==='ready'){
      audio();$('hint').hidden=true;$('game').classList.add('live');
-     notice(g.level===1?'挖开问号袋，辣椒碰玉米会爆花':
-       g.timeLimit+' 秒抢地'+(g.score[0]?' · 金玉米开局 +'+g.score[0]+' 分':' · 对手挖得更快了'),2.1);
+     notice('挖开问号袋，辣椒碰玉米会爆花'+
+       (g.depth?' · '+g.pockets.length+' 窝粮'+(g.bags.length>3?' · '+g.bags.length+' 个问号袋':''):''),2.2);
    }
    B.order(g,x,y,true);
  }
@@ -684,7 +720,7 @@ if(typeof module!=='undefined')module.exports=Burrow;
        (locked?' disabled':'')+(i+1===g.level?' aria-current="location"':'')+'>'+(i+1)+'<small>'+who+'</small></button>';
    }).join('');
    const body='<div class="total"><b>我 '+mine+'</b> · <b>对手 '+rival+'</b></div>'+
-     '<div id="plots">'+plots+'</div><p>点地块再战，赢下新地解锁下一块。</p>'+
+     '<div id="plots">'+plots+'</div><p>点地块再战。越深玉米窝越多，每 3 块多一个粮袋。</p>'+
      '<p class="gold">金玉米 '+run.gold+' 粒 · '+(run.gold<3?'每 3 粒开局多 1 分':'开局 +'+Math.floor(run.gold/3)+' 分')+'</p>'+saveWarning();
    modal('土地总览',body,(g.level===run.level?'回到':'前往')+'第 '+run.level+' 块地','',()=>reset(run.level),null,0);
    for(const button of $('plots').querySelectorAll('button:not(:disabled)')){
@@ -698,6 +734,7 @@ if(typeof module!=='undefined')module.exports=Burrow;
    modal(was==='ready'?'抢粮怎么玩':'已暂停',
      '<p>划开泥土，绕过石头，把粮食引进<strong>左边蓝碗</strong>。从对手的地道下方挖条岔路，还能截走它的粮。</p>'+
      '<p>问号袋里藏着粮食。辣椒碰到玉米会爆花，每粒爆米花值 <strong>2 分</strong>。</p>'+
+     '<p>赢了占地，每 3 块新土地得 1 粒金玉米。越深玉米窝和问号袋越多。</p>'+
      '<p>先到 40 分就赢。时间到，比谁分高。赢家占地，平局归属不变。</p>'+
      '<p>首次占地得 1 粒金玉米，每集齐 3 粒，今后开局多 1 分。</p>'+saveWarning(),
      was==='ready'?'知道了':'继续抢粮','重新挖这块地',resume,()=>reset(g.level),0);
